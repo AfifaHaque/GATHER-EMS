@@ -1,0 +1,2366 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gather — Event Management</title>
+
+<style>
+:root {
+    --navy:#122331;
+    --navy2:#1c3040;
+    --teal:#138879;
+    --mint:#dff4ee;
+    --ink:#17232d;
+    --muted:#71808a;
+    --line:#e6ebee;
+    --bg:#f5f7f7;
+    --red:#c75b54;
+    --white:#fff;
+    --shadow:0 10px 30px #142b3910;
+}
+
+* { box-sizing:border-box; }
+
+body {
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font:14px/1.45 Inter,system-ui,"Segoe UI",sans-serif;
+}
+
+button,input,select,textarea { font:inherit; }
+button { cursor:pointer; }
+
+.app { min-height:100vh; }
+
+.sidebar {
+    position:fixed;
+    inset:0 auto 0 0;
+    width:238px;
+    background:var(--navy);
+    color:#d9e2e7;
+    padding:25px 16px;
+    display:flex;
+    flex-direction:column;
+    z-index:5;
+}
+
+.brand {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    color:white;
+    font-size:21px;
+    font-weight:750;
+    padding:0 8px 32px;
+}
+
+.brandmark {
+    height:32px;
+    width:32px;
+    background:#4ed0b7;
+    color:var(--navy);
+    display:grid;
+    place-items:center;
+    border-radius:10px;
+    font-weight:900;
+}
+
+.navlabel {
+    font-size:10px;
+    letter-spacing:1.4px;
+    color:#8095a3;
+    padding:12px 12px 8px;
+}
+
+.nav button {
+    width:100%;
+    border:0;
+    background:transparent;
+    color:#b8c6ce;
+    text-align:left;
+    padding:11px 12px;
+    border-radius:9px;
+    margin:2px 0;
+    display:flex;
+    gap:12px;
+    align-items:center;
+}
+
+.nav button:hover,.nav button.active {
+    background:#2a4050;
+    color:#fff;
+}
+
+.nav .ico { width:18px;text-align:center;font-size:16px; }
+
+.sidebottom {
+    margin-top:auto;
+    border-top:1px solid #344957;
+    padding:16px 8px 0;
+    color:#b8c6ce;
+}
+
+.profile { display:flex;gap:10px;align-items:center; }
+
+.avatar {
+    width:34px;
+    height:34px;
+    border-radius:50%;
+    background:#d4eee7;
+    color:#126e62;
+    display:grid;
+    place-items:center;
+    font-weight:750;
+}
+
+.profile small { display:block;color:#8ea1ac; }
+
+.main { margin-left:238px;min-height:100vh; }
+
+.topbar {
+    height:68px;
+    background:#fff;
+    border-bottom:1px solid var(--line);
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:0 34px;
+    position:sticky;
+    top:0;
+    z-index:4;
+}
+
+.crumb { color:var(--muted);font-size:13px; }
+.topright { display:flex;align-items:center;gap:12px; }
+
+.content {
+    padding:30px 36px 60px;
+    max-width:1500px;
+    margin:auto;
+}
+
+.pagehead {
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-start;
+    gap:18px;
+    margin-bottom:25px;
+}
+
+.eyebrow {
+    color:var(--teal);
+    font-weight:750;
+    text-transform:uppercase;
+    font-size:10px;
+    letter-spacing:1.5px;
+}
+
+.pagehead h1 { font-size:29px;margin:4px 0 5px; }
+.sub { color:var(--muted);margin:0; }
+
+.btn {
+    border:1px solid var(--line);
+    background:#fff;
+    color:var(--ink);
+    padding:10px 15px;
+    border-radius:9px;
+    font-weight:650;
+    display:inline-flex;
+    align-items:center;
+    gap:7px;
+}
+
+.btn:hover { border-color:#a9c9c2; }
+.btn.primary { background:var(--teal);border-color:var(--teal);color:#fff; }
+.btn.dark { background:var(--navy);color:#fff;border-color:var(--navy); }
+.btn.soft { background:var(--mint);border-color:var(--mint);color:#126e62; }
+.btn.danger { color:var(--red); }
+
+.actions { display:flex;gap:9px;flex-wrap:wrap; }
+
+.grid { display:grid;gap:17px; }
+.stats { grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:20px; }
+
+.card {
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:13px;
+    padding:19px;
+    box-shadow:var(--shadow);
+}
+
+.statlabel { font-size:12px;color:var(--muted); }
+.statnum { font-size:27px;font-weight:750;margin:8px 0 3px; }
+.statfoot { font-size:11px;color:var(--muted); }
+
+.two { grid-template-columns:minmax(0,1.6fr) minmax(280px,1fr); }
+.three { grid-template-columns:repeat(3,minmax(0,1fr)); }
+
+.cardhead {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:16px;
+}
+
+.cardhead h3 { font-size:15px;margin:0; }
+.muted { color:var(--muted); }
+
+table { width:100%;border-collapse:collapse;white-space:nowrap; }
+th {
+    text-align:left;
+    color:var(--muted);
+    font-size:11px;
+    padding:10px 9px;
+    border-bottom:1px solid var(--line);
+}
+td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
+.tablewrap { overflow:auto; }
+
+.pill {
+    font-size:11px;
+    font-weight:700;
+    padding:5px 9px;
+    border-radius:20px;
+    background:#edf6f3;
+    color:#147766;
+    display:inline-block;
+}
+
+.pill.amber { background:#fff4df;color:#98630d; }
+.pill.red { background:#fdecea;color:#a9433c; }
+.pill.gray { background:#edf0f2;color:#63717a; }
+
+.field { display:flex;flex-direction:column;gap:6px;margin-bottom:14px; }
+.field label { font-size:12px;color:#52616a;font-weight:650; }
+
+.field input,.field select,.field textarea,.search {
+    border:1px solid #dfe6e8;
+    border-radius:8px;
+    padding:11px 12px;
+    background:#fff;
+    outline:none;
+    color:var(--ink);
+    width:100%;
+}
+
+.field input:focus,.field select:focus,.field textarea:focus {
+    border-color:var(--teal);
+    box-shadow:0 0 0 3px #13887918;
+}
+
+.field textarea { min-height:90px;resize:vertical; }
+
+.formgrid { display:grid;grid-template-columns:1fr 1fr;gap:0 14px; }
+.span2 { grid-column:span 2; }
+
+.eventhero {
+    background:var(--navy);
+    color:#fff;
+    border-radius:16px;
+    padding:28px;
+    min-height:190px;
+}
+
+.eventhero h2 { font-size:30px;margin:10px 0; }
+.eventhero p { color:#c2d0d8; }
+
+.featuregrid { grid-template-columns:repeat(3,1fr);margin-top:20px; }
+.feature { padding:17px;border:1px solid var(--line);border-radius:11px; }
+.feature b { display:block;margin:5px 0; }
+
+.progress { height:8px;background:#eaf0f1;border-radius:9px;overflow:hidden; }
+.progress span { display:block;height:100%;background:#38bba6; }
+
+.alert {
+    padding:14px 16px;
+    background:#fff4df;
+    border:1px solid #f2d69d;
+    border-radius:11px;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:15px;
+    margin-bottom:19px;
+}
+
+.toolbar { display:flex;gap:10px;align-items:center;margin-bottom:17px;flex-wrap:wrap; }
+.eventlist { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.eventcard { padding:0;overflow:hidden; }
+.eventart { height:125px;background:linear-gradient(135deg,#173345,#167d78);padding:17px;color:white; }
+.eventbody { padding:16px; }
+.eventbody h3 { margin:9px 0 5px;font-size:16px; }
+.eventfoot { display:flex;justify-content:space-between;align-items:center;margin-top:15px; }
+
+.modalback {
+    position:fixed;
+    inset:0;
+    background:#0d1d28a8;
+    z-index:20;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    padding:18px;
+}
+.modalback.show { display:flex; }
+.modal {
+    background:#fff;
+    border-radius:15px;
+    width:min(600px,100%);
+    max-height:90vh;
+    overflow:auto;
+    padding:23px;
+}
+.modalhead { display:flex;justify-content:space-between;align-items:center;margin-bottom:18px; }
+.x { border:0;background:#f0f3f4;border-radius:8px;width:32px;height:32px; }
+
+.toast {
+    position:fixed;
+    bottom:24px;
+    right:24px;
+    background:var(--navy);
+    color:white;
+    padding:13px 17px;
+    border-radius:10px;
+    z-index:30;
+    opacity:0;
+    transition:.2s;
+}
+.toast.show { opacity:1; }
+
+.empty { padding:35px;text-align:center;color:var(--muted); }
+
+/* AUTHENTICATION */
+
+#authScreen {
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+    background:var(--bg);
+}
+
+.auth-card {
+    width:100%;
+    max-width:430px;
+    background:white;
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:35px;
+    box-shadow:var(--shadow);
+}
+
+.auth-brand {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-size:22px;
+    font-weight:800;
+    margin-bottom:30px;
+}
+
+.auth-card h1 { font-size:27px;margin-bottom:7px; }
+.auth-subtitle { color:var(--muted);margin-bottom:28px; }
+.auth-submit { width:100%;justify-content:center;margin-top:8px; }
+.auth-footer { text-align:center;margin-top:24px;color:var(--muted); }
+.auth-footer a { color:var(--teal);font-weight:700;text-decoration:none; }
+#authMessage { text-align:center;color:var(--red);margin-top:15px; }
+.auth-message-success { color:var(--teal)!important; }
+
+@media(max-width:1050px) {
+    .sidebar { width:205px; }
+    .main { margin-left:205px; }
+    .stats { grid-template-columns:repeat(2,1fr); }
+    .eventlist { grid-template-columns:repeat(2,1fr); }
+}
+
+@media(max-width:760px) {
+    .sidebar { transform:translateX(-100%);transition:.2s;width:245px; }
+    .sidebar.open { transform:none; }
+    .main { margin-left:0; }
+    .topbar { padding:0 16px; }
+    .content { padding:22px 16px; }
+    .pagehead { flex-direction:column; }
+    .stats,.two,.three,.featuregrid,.eventlist { grid-template-columns:1fr; }
+    .formgrid { grid-template-columns:1fr; }
+    .span2 { grid-column:auto; }
+}
+</style>
+</head>
+
+<body>
+
+<!-- LOGIN / REGISTER SCREEN -->
+<div id="authScreen">
+    <div class="auth-card">
+        <div class="auth-brand">
+            <span class="brandmark">G</span>
+            <span>Gather</span>
+        </div>
+
+        <div id="loginPanel">
+            <h1>Welcome back</h1>
+            <p class="auth-subtitle">Sign in to manage your events and activities.</p>
+
+            <form id="loginForm">
+                <div class="field">
+                    <label>Email address</label>
+                    <input type="email" id="loginEmail" required placeholder="you@example.com">
+                </div>
+
+                <div class="field">
+                    <label>Password</label>
+                    <input type="password" id="loginPassword" required placeholder="Enter your password">
+                </div>
+
+                <button type="submit" class="btn primary auth-submit">Sign in</button>
+            </form>
+
+            <p class="auth-footer">
+                Don't have an account?
+                <a href="#" onclick="showRegister();return false;">Create an account</a>
+            </p>
+        </div>
+
+        <div id="registerPanel" style="display:none">
+            <h1>Create account</h1>
+            <p class="auth-subtitle">Join Gather and start managing your events.</p>
+
+            <form id="registerForm">
+                <div class="field">
+                    <label>Full name</label>
+                    <input type="text" id="registerName" required minlength="2">
+                </div>
+
+                <div class="field">
+                    <label>Email address</label>
+                    <input type="email" id="registerEmail" required>
+                </div>
+
+                <div class="field">
+                    <label>Password</label>
+                    <input type="password" id="registerPassword" required minlength="8">
+                </div>
+
+                <div class="field">
+                    <label>Account type</label>
+                    <select id="registerRole" required>
+                        <option value="participant">Participant</option>
+                        <option value="organizer">Event organizer</option>
+                        <option value="vendor">Vendor</option>
+                    </select>
+                </div>
+
+                <button type="submit" class="btn primary auth-submit">Create account</button>
+            </form>
+
+            <p class="auth-footer">
+                Already have an account?
+                <a href="#" onclick="showLogin();return false;">Sign in</a>
+            </p>
+        </div>
+
+        <p id="authMessage"></p>
+    </div>
+</div>
+
+<!-- MAIN APPLICATION -->
+<div class="app" id="mainApp" style="display:none">
+
+    <aside class="sidebar" id="sidebar">
+        <div class="brand">
+            <span class="brandmark">G</span> Gather
+        </div>
+
+        <div class="navlabel">WORKSPACE</div>
+
+        <nav class="nav" id="nav">
+            <!-- Organizer -->
+            <button data-page="overview" class="active"><span class="ico">▦</span>Overview</button>
+            <button data-page="events"><span class="ico">▣</span>Events</button>
+            <button data-page="venues"><span class="ico">⌖</span>Venues</button>
+            <button data-page="vendors" id="organizerVendorsNav"><span class="ico">♧</span>Vendors</button>
+            <button data-page="payments"><span class="ico">৳</span>Payments & Budget</button>
+
+            <!-- Vendor -->
+            <button data-page="vendorDashboard"><span class="ico">▦</span>Dashboard</button>
+            <button data-page="vendorProfile"><span class="ico">♙</span>My Profile</button>
+            <button data-page="vendorServices"><span class="ico">◇</span>My Services</button>
+            <button data-page="vendorAssignments"><span class="ico">▣</span>Assignments</button>
+            <button data-page="vendorPayments"><span class="ico">৳</span>Payments</button>
+
+            <div class="navlabel">PERSONAL</div>
+            <button data-page="tickets"><span class="ico">▧</span>My tickets</button>
+            <button data-page="checkin"><span class="ico">⌗</span>Event check-in</button>
+            <button data-page="admin" id="adminNav"><span class="ico">⚙</span>Admin panel</button>
+        </nav>
+
+        <div class="sidebottom">
+            <div class="profile">
+                <div class="avatar" id="userAvatar">U</div>
+                <div>
+                    <b id="userName">User</b>
+                    <small id="userRole">Loading...</small>
+                </div>
+            </div>
+            <button class="btn" onclick="logout()" style="margin-top:14px;width:100%;justify-content:center">
+                Log out
+            </button>
+        </div>
+    </aside>
+
+    <main class="main">
+        <header class="topbar">
+            <div style="display:flex;align-items:center;gap:12px">
+                <button class="btn" id="menuBtn">☰</button>
+                <span class="crumb">Workspace / <b id="crumb">Overview</b></span>
+            </div>
+            <div class="topright">
+                <span class="muted" id="currentRole"></span>
+            </div>
+        </header>
+
+        <section class="content" id="view"></section>
+    </main>
+</div>
+
+<div class="modalback" id="modalback">
+    <div class="modal">
+        <div class="modalhead">
+            <h2 id="modalTitle">Create event</h2>
+            <button class="x" onclick="closeModal()">✕</button>
+        </div>
+        <div id="modalContent"></div>
+    </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* AUTHENTICATION */
+
+let currentUser = null;
+
+function showLogin() {
+    document.getElementById('loginPanel').style.display = 'block';
+    document.getElementById('registerPanel').style.display = 'none';
+    document.getElementById('authMessage').textContent = '';
+}
+
+function showRegister() {
+    document.getElementById('loginPanel').style.display = 'none';
+    document.getElementById('registerPanel').style.display = 'block';
+    document.getElementById('authMessage').textContent = '';
+}
+
+function authMessage(message, success = false) {
+    const element = document.getElementById('authMessage');
+    element.textContent = message;
+    element.classList.toggle('auth-message-success', success);
+}
+
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const button = this.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = 'Signing in...';
+
+    try {
+        const response = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                email: document.getElementById('loginEmail').value,
+                password: document.getElementById('loginPassword').value
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            authMessage(data.message || 'Login failed.');
+            return;
+        }
+
+        await checkLogin();
+    } catch (error) {
+        authMessage('Could not connect to the server. Make sure the backend is running.');
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Sign in';
+    }
+});
+
+document.getElementById('registerForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+
+    const button = this.querySelector('button[type="submit"]');
+    button.disabled = true;
+    button.textContent = 'Creating account...';
+
+    try {
+        const response = await fetch('/api/auth/register', {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify({
+                full_name: document.getElementById('registerName').value,
+                email: document.getElementById('registerEmail').value,
+                password: document.getElementById('registerPassword').value,
+                role: document.getElementById('registerRole').value
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            authMessage(data.message || 'Registration failed.');
+            return;
+        }
+
+        if (data.status === 'pending') {
+            authMessage('Your account request has been submitted. An administrator must approve it before you can log in.', true);
+        } else {
+            authMessage('Account created successfully! You can now sign in.', true);
+        }
+
+        this.reset();
+        showLogin();
+        authMessage(data.status === 'pending'
+            ? 'Your request is pending admin approval. You can sign in after approval.'
+            : 'Account created successfully! Please sign in.', true);
+
+    } catch (error) {
+        authMessage('Could not connect to the server. Make sure the backend is running.');
+    } finally {
+        button.disabled = false;
+        button.textContent = 'Create account';
+    }
+});
+
+async function checkLogin() {
+    try {
+        const response = await fetch('/api/auth/me', {
+            credentials: 'same-origin'
+        });
+
+        const data = await response.json();
+
+        if (data.authenticated && data.user) {
+            currentUser = data.user;
+            showDashboard();
+        } else {
+            currentUser = null;
+            document.getElementById('authScreen').style.display = 'flex';
+            document.getElementById('mainApp').style.display = 'none';
+        }
+    } catch (error) {
+        document.getElementById('authScreen').style.display = 'flex';
+        document.getElementById('mainApp').style.display = 'none';
+        authMessage('Cannot connect to the server.');
+    }
+}
+
+function configureNavigation() {
+    const roles = currentUser?.roles || [];
+
+    const access = {
+        overview: ['organizer', 'admin'],
+        events: ['organizer', 'admin'],
+        venues: ['organizer', 'admin'],
+        vendors: ['organizer', 'admin'],
+        payments: ['organizer', 'admin'],
+
+        vendorDashboard: ['vendor'],
+        vendorProfile: ['vendor'],
+        vendorServices: ['vendor'],
+        vendorAssignments: ['vendor'],
+        vendorPayments: ['vendor'],
+
+        tickets: ['participant', 'admin'],
+        checkin: ['staff', 'admin'],
+        admin: ['admin']
+    };
+
+    const nav = document.getElementById('nav');
+
+    nav.querySelectorAll('button[data-page]').forEach(button => {
+        const page = button.dataset.page;
+        const allowedRoles = access[page] || [];
+        const canAccess = allowedRoles.some(role => roles.includes(role));
+
+        button.style.display = canAccess ? 'flex' : 'none';
+    });
+
+    nav.querySelectorAll('.navlabel').forEach(label => {
+        let sibling = label.nextElementSibling;
+        let hasVisibleItem = false;
+
+        while (sibling && !sibling.classList.contains('navlabel')) {
+            if (
+                sibling.matches('button[data-page]') &&
+                sibling.style.display !== 'none'
+            ) {
+                hasVisibleItem = true;
+                break;
+            }
+            sibling = sibling.nextElementSibling;
+        }
+
+        label.style.display = hasVisibleItem ? 'block' : 'none';
+    });
+}
+
+function showDashboard() {
+    document.getElementById('authScreen').style.display = 'none';
+    document.getElementById('mainApp').style.display = 'block';
+
+    const name = currentUser.full_name || 'User';
+    const roles = currentUser.roles || [];
+
+    document.getElementById('userName').textContent = name;
+    document.getElementById('userAvatar').textContent = name.charAt(0).toUpperCase();
+    document.getElementById('userRole').textContent = roles.join(', ');
+    document.getElementById('currentRole').textContent = roles.join(' / ');
+
+    // Filter the sidebar before opening the user's first page.
+    configureNavigation();
+
+    // Open a page the current account is allowed to access.
+    if (roles.includes('admin')) {
+        go('admin');
+    } else if (roles.includes('organizer')) {
+        go('overview');
+    } else if (roles.includes('vendor')) {
+        go('vendorDashboard');
+    } else if (roles.includes('staff')) {
+        go('checkin');
+    } else if (roles.includes('participant')) {
+        go('tickets');
+    } else {
+        toast('Your account does not have an assigned application role.');
+        logout();
+    }
+}
+
+async function logout() {
+    try {
+        await fetch('/api/auth/logout', {
+            method:'POST',
+            credentials:'same-origin'
+        });
+    } catch (error) {
+        console.error(error);
+    }
+
+    currentUser = null;
+    document.getElementById('mainApp').style.display = 'none';
+    document.getElementById('authScreen').style.display = 'flex';
+    showLogin();
+    toast('You have been logged out.');
+}
+
+/* APPLICATION DATA */
+
+const state = {
+    page:'overview',
+    events:[
+        {name:'Tech Fest 2026',category:'Conference',date:'15 Oct 2026',venue:'Main Auditorium',status:'Published',capacity:500,registered:412,price:15},
+        {name:'Design Week',category:'Workshop',date:'22 Oct 2026',venue:'Innovation Hub',status:'Published',capacity:180,registered:126,price:8},
+        {name:'Campus Cultural Night',category:'Cultural',date:'02 Nov 2026',venue:'Open Air Stage',status:'Draft',capacity:700,registered:0,price:0}
+    ],
+    registrations:[
+        ['Ayesha Rahman','General','Paid','Today, 10:42'],
+        ['Tanvir Hasan','Student','Paid','Today, 09:15'],
+        ['Nusrat Jahan','General','Pending','Yesterday'],
+        ['Rafiq Ahmed','Speaker','Free','Yesterday']
+    ],
+    vendors:[
+        ['CaterPro','Catering','৳45,000','Booked'],
+        ['StageCraft','Stage & decor','৳32,000','Booked'],
+        ['SoundWave AV','Audio & video','৳18,000','Pending']
+    ],
+    expenses:[
+        ['Venue booking','৳35,000','Confirmed'],
+        ['Catering','৳45,000','Booked'],
+        ['Stage & decor','৳32,000','Booked']
+    ],
+    announcements:[],
+    checks:0
+};
+
+const pages = {
+    overview:'Overview',
+    events:'Events',
+    registrations:'Registrations',
+    schedule:'Schedule',
+    venues:'Venues',
+    vendors:'Vendors',
+    payments:'Payments & budget',
+    messages:'Messages',
+    reports:'Reports',
+    tickets:'My tickets',
+    checkin:'Event check-in',
+    admin:'Admin panel',
+    vendorDashboard:'Vendor Dashboard',
+    vendorProfile:'My Profile',
+    vendorServices:'My Services',
+    vendorAssignments:'Assignments',
+    vendorPayments:'Payments'
+};
+
+function go(page) {
+    const roles = currentUser?.roles || [];
+
+    // Basic role-based page restrictions.
+    const restrictions = {
+        admin:['admin'],
+        overview:['organizer','admin'],
+        events:['organizer','admin'],
+        venues:['organizer','admin'],
+        vendors:['organizer','admin'],
+        payments:['organizer','admin'],
+        vendorDashboard:['vendor'],
+        vendorProfile:['vendor'],
+        vendorServices:['vendor'],
+        vendorAssignments:['vendor'],
+        vendorPayments:['vendor'],
+        tickets:['participant','admin'],
+        checkin:['staff','admin']
+    };
+
+    if (restrictions[page] && !restrictions[page].some(r => roles.includes(r))) {
+        toast('You do not have permission to access this section.');
+        return;
+    }
+
+    state.page = page;
+
+    document.querySelectorAll('.nav button').forEach(button => {
+        button.classList.toggle('active', button.dataset.page === page);
+    });
+
+    document.getElementById('crumb').textContent = pages[page] || page;
+    render();
+
+    document.getElementById('sidebar').classList.remove('open');
+}
+
+document.getElementById('nav').addEventListener('click', function(e) {
+    const button = e.target.closest('button[data-page]');
+    if (button) go(button.dataset.page);
+});
+
+document.getElementById('menuBtn').onclick = () => {
+    document.getElementById('sidebar').classList.toggle('open');
+};
+
+function toast(message) {
+    const element = document.getElementById('toast');
+    element.textContent = message;
+    element.classList.add('show');
+
+    clearTimeout(window._toast);
+    window._toast = setTimeout(() => element.classList.remove('show'), 2600);
+}
+
+function openModal(title, html) {
+    document.getElementById('modalTitle').textContent = title;
+    document.getElementById('modalContent').innerHTML = html;
+    document.getElementById('modalback').classList.add('show');
+}
+
+function closeModal() {
+    document.getElementById('modalback').classList.remove('show');
+}
+
+function head(category,title,subtitle,actions='') {
+    return `<div class="pagehead">
+        <div>
+            <div class="eyebrow">${category}</div>
+            <h1>${title}</h1>
+            <p class="sub">${subtitle}</p>
+        </div>
+        <div class="actions">${actions}</div>
+    </div>`;
+}
+
+function btn(label,action,kind='') {
+    return `<button class="btn ${kind}" onclick="${action}">${label}</button>`;
+}
+
+function stat(label,number,foot) {
+    return `<div class="card">
+        <div class="statlabel">${label}</div>
+        <div class="statnum">${number}</div>
+        <div class="statfoot">${foot}</div>
+    </div>`;
+}
+
+function badge(status) {
+    let color = status === 'Pending' || status === 'Draft' ? 'amber' :
+                status === 'Rejected' || status === 'Cancelled' ? 'red' : '';
+    return `<span class="pill ${color}">${status}</span>`;
+}
+
+function table(headers,rows) {
+    return `<div class="tablewrap"><table>
+        <thead><tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody>
+    </table></div>`;
+}
+
+function eventCards(events) {
+    if (!events.length) return '<div class="empty">No events found.</div>';
+
+    return events.map((event,index) => `
+        <div class="card eventcard">
+            <div class="eventart">
+                <span class="pill">${event.category}</span>
+            </div>
+            <div class="eventbody">
+                <span class="muted">${event.date}</span>
+                <h3>${event.name}</h3>
+                <p class="muted">${event.venue}</p>
+                <div class="eventfoot">
+                    ${badge(event.status)}
+                    ${btn('View event',`openEvent('${event.name}')`)}
+                </div>
+            </div>
+        </div>
+    `).join('');
+}
+
+/* DASHBOARD RENDERING */
+
+function render() {
+    const view = document.getElementById('view');
+    const page = state.page;
+    let html = '';
+
+    if (page === 'overview') {
+        html = head('ORGANIZER DASHBOARD','Welcome to Gather','Manage your events, venues, vendors and finances.',
+            btn('+ Create event','openCreateEventModal()','primary'));
+        html += `
+            <div class="grid stats" style="margin-top:18px">
+                <div id="upcomingEventsStat">${stat('Upcoming events','—','Loading your events')}</div>
+                <div id="registrationsStat">${stat('Recent registrations','—','Across your events')}</div>
+                <div id="pendingPaymentsStat">${stat('Pending payments','—','Awaiting payment')}</div>
+                <div id="budgetStat">${stat('Budget overview','—','Your active events')}</div>
+            </div>
+            <div class="grid two">
+                <div class="card">
+                    <div class="cardhead"><h3>Upcoming schedule</h3></div>
+                    <div id="organizerSchedule"><p class="muted">Loading your schedule...</p></div>
+                </div>
+                <div class="card">
+                    <div class="cardhead"><h3>Recent registrations</h3></div>
+                    <div id="organizerRecentRegistrations"><p class="muted">Loading recent registrations...</p></div>
+                </div>
+            </div>
+            <div class="card" style="margin-top:18px">
+                <div class="cardhead"><h3>Event status</h3><button class="btn" onclick="go('events')">View events</button></div>
+                <div id="organizerEventStatuses"><p class="muted">Loading event statuses...</p></div>
+            </div>`;
+    }
+
+    if (page === 'events') {
+        html = head('YOUR WORKSPACE','My Events','Create, review and publish the events you organise.',
+            btn('+ Create event','openCreateEventModal()','primary'));
+        html += `<div id="myEventsContainer" class="card">
+            <div class="empty">Loading your events...</div>
+        </div>`;
+    }
+
+    if (page === 'registrations') {
+        html = head('ATTENDEES','Registrations & guest list','Manage ticket holders and attendance.',
+            btn('+ Add guest','addGuest()','primary'));
+        html += `<div class="card">${table(['Participant','Ticket type','Payment','Registered'],
+            state.registrations.map(r=>[r[0],r[1],badge(r[2]),r[3]]))}</div>`;
+    }
+
+    if (page === 'schedule') {
+        html = head('EVENT PLANNING','Schedule builder','Plan your event agenda.');
+        html += `<div class="card">
+            <h3>15 October · Event day agenda</h3>
+            <p>09:00 — Check-in</p>
+            <p>10:00 — Opening keynote</p>
+            <p>11:00 — Workshop sessions</p>
+            <p>13:00 — Networking lunch</p>
+            <p>15:00 — Closing session</p>
+        </div>`;
+    }
+
+    if (page === 'venues') {
+        html = head('EVENT LOGISTICS','Venue management','Manage your shared venue directory.',
+            btn('+ Add venue','addVenue()','primary'));
+        html += `<div id="venuesContainer"><div class="card"><p class="muted">Loading venues...</p></div></div>`;
+    }
+
+    if (page === 'vendors') {
+        html = head('EVENT PARTNERS','Vendor directory','Browse vendor businesses, compare their services and request services for your events.',
+            btn('+ Request services','openServiceRequestModal()','primary'));
+        html += `<div id="vendorsContainer"><div class="card"><p class="muted">Loading vendors...</p></div></div>
+            <div class="card" style="margin-top:20px">
+                <div class="cardhead"><h3>My service requests</h3><button class="btn" onclick="loadOrganizerAssignments()">Refresh</button></div>
+                <div id="organizerAssignmentsContainer"><p class="muted">Loading your service requests...</p></div>
+            </div>`;
+    }
+
+    if (page === 'vendorDashboard') {
+        html = head('VENDOR WORKSPACE','Welcome to Gather','Manage your business profile, services, event assignments and payments.');
+        html += `
+            <div class="grid stats">
+                ${stat('Requested assignments','—','Waiting for your response')}
+                ${stat('Confirmed assignments','—','Services booked by organizers')}
+                ${stat('Pending payments','—','Awaiting payment')}
+                ${stat('Paid payments','—','Payments marked as paid')}
+            </div>
+            <div class="grid three">
+                <div class="card">
+                    <div class="cardhead"><h3>My Profile</h3></div>
+                    <p class="muted">Keep your business information and contact details up to date.</p>
+                    <button class="btn primary" onclick="go('vendorProfile')">Manage profile</button>
+                </div>
+                <div class="card">
+                    <div class="cardhead"><h3>My Services</h3></div>
+                    <p class="muted">Add the services you provide and set a price range for each one.</p>
+                    <button class="btn primary" onclick="go('vendorServices')">Manage services</button>
+                </div>
+                <div class="card">
+                    <div class="cardhead"><h3>Assignments & Payments</h3></div>
+                    <p class="muted">Review organizer requests and keep track of payments for confirmed work.</p>
+                    <div class="actions">
+                        <button class="btn" onclick="go('vendorAssignments')">Assignments</button>
+                        <button class="btn" onclick="go('vendorPayments')">Payments</button>
+                    </div>
+                </div>
+            </div>`;
+    }
+
+    if (page === 'vendorProfile') {
+        html = head('YOUR BUSINESS','My Profile','Manage your business information and contact details.');
+        html += `<div id="vendorProfileContainer"><div class="card"><p class="muted">Loading your profile...</p></div></div>`;
+    }
+
+    if (page === 'vendorServices') {
+        html = head('YOUR BUSINESS','My Services','Add and manage the services your business offers.',btn('+ Add Service','openVendorServiceForm()','primary'));
+        html += `<div id="vendorServicesContainer"><div class="card"><p class="muted">Loading your services...</p></div></div>`;
+    }
+
+    if (page === 'vendorAssignments') {
+        html = head('WORK REQUESTS','Assignments','Review service requests sent to you by event organizers.');
+        html += `<div id="vendorAssignmentsContainer"><div class="card"><p class="muted">Loading your assignments...</p></div></div>`;
+    }
+
+    if (page === 'vendorPayments') {
+        html = head(
+            'YOUR FINANCES',
+            'Payments',
+            'Track payments for services you have confirmed with event organizers.'
+        );
+
+        html += `
+            <div id="vendorPaymentsContainer">
+                <div class="card">
+                    <p class="muted">Loading your payments...</p>
+                </div>
+            </div>`;
+    }
+
+    if (page === 'payments') {
+        html = head('FINANCE','Payments & budget','Track revenue and event expenses.',
+            btn('+ Add expense','addExpense()','primary'));
+        html += `<div class="grid stats">
+            ${stat('Ticket revenue','৳6,180','Successful payments')}
+            ${stat('Total budget','৳8,000','Planned budget')}
+            ${stat('Spent','৳5,100','64% of budget')}
+            ${stat('Remaining','৳2,900','36% available')}
+        </div>
+        <div class="card">${table(['Expense','Amount','Status'],
+            state.expenses.map(v=>[v[0],v[1],badge(v[2])]))}</div>`;
+    }
+
+    if (page === 'messages') {
+        html = head('COMMUNICATION','Announcements','Send updates to participants.');
+        html += `<div class="card">
+            <div class="field"><label>Subject</label><input id="msgSubject"></div>
+            <div class="field"><label>Message</label><textarea id="msgBody"></textarea></div>
+            ${btn('Save announcement','sendMessage()','primary')}
+            <div id="messagesList"></div>
+        </div>`;
+    }
+
+    if (page === 'reports') {
+        html = head('ANALYTICS','Event reports','Review event performance.');
+        html += `<div class="grid stats">
+            ${stat('Registrations','412','Total')}
+            ${stat('Revenue','৳6,180','Ticket sales')}
+            ${stat('Attendance','—','After check-in')}
+            ${stat('Budget used','64%','Current')}
+        </div>`;
+    }
+
+    if (page === 'tickets') {
+        html = head('PARTICIPANT PORTAL','My tickets','Your event registrations and tickets.');
+        html += `<div class="card">
+            <h2>Tech Fest 2026</h2>
+            <p class="muted">15 October 2026 · Main Auditorium</p>
+            <span class="pill">Confirmed</span>
+            <h3>General admission</h3>
+            <p>Ticket ID: GT-2026-8F2A91</p>
+        </div>`;
+    }
+
+    if (page === 'checkin') {
+        html = head('EVENT DAY','Attendee check-in','Search for a participant.');
+        html += `<div class="card">
+            <div class="field">
+                <label>Attendee name or ticket ID</label>
+                <input id="checkQuery">
+            </div>
+            ${btn('Search','searchCheckin()','primary')}
+            <div id="checkResult"></div>
+        </div>`;
+    }
+
+    if (page === 'admin') {
+        html = head('SYSTEM ADMINISTRATION','Admin panel','Review account requests and manage platform access.');
+        html += `<div class="card">
+            <div class="cardhead">
+                <h3>Pending account approvals</h3>
+                <button class="btn" onclick="loadRoleRequests()">Refresh</button>
+            </div>
+            <div id="approvalTable"><p class="muted">Loading requests...</p></div>
+        </div>`;
+    }
+
+    view.innerHTML = html;
+
+    if (page === 'admin') loadRoleRequests();
+    if (page === 'overview') loadOrganizerDashboard();
+    if (page === 'events') loadMyEvents();
+    if (page === 'venues') loadVenues();
+    if (page === 'vendors') {
+        loadVendors();
+        loadOrganizerAssignments();
+    }
+    if (page === 'vendorProfile') loadMyVendorProfile(document.getElementById('vendorProfileContainer'));
+    if (page === 'vendorServices') loadMyVendorServices(document.getElementById('vendorServicesContainer'));
+    if (page === 'vendorAssignments') loadVendorAssignments();
+    if (page === 'vendorPayments') loadVendorPayments();
+}
+
+/* EVENT AND DASHBOARD ACTIONS */
+
+function openCreateEventModal() {
+    openEventFormModal(null);
+}
+
+function editEvent(eventId) {
+    fetch('/api/events/mine', { credentials: 'same-origin' })
+        .then(response => response.json())
+        .then(data => {
+            if (!data.success) throw new Error(data.message || 'Could not load event details.');
+            const event = (data.events || []).find(item => Number(item.event_id) === Number(eventId));
+            if (!event) throw new Error('Event not found.');
+            openEventFormModal(event);
+        })
+        .catch(error => {
+            console.error('Edit event error:', error);
+            toast(error.message || 'Could not load event details.');
+        });
+}
+
+async function openEventFormModal(event) {
+    const editing = Boolean(event);
+    const dateValue = event?.event_date ? String(event.event_date).slice(0, 10) : '';
+    const selectedCategory = event?.category || '';
+    let venueOptions = '<option value="">Loading venues...</option>';
+
+try {
+    const response = await fetch('/api/venues', {
+        credentials: 'same-origin'
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+        throw new Error(data.message || 'Could not load venues.');
+    }
+
+    const venues = (data.venues || []).filter(
+        venue => venue.status === 'available'
+    );
+
+    if (venues.length === 0) {
+        venueOptions = '<option value="">No available venues. Add a venue first.</option>';
+    } else {
+        venueOptions = '<option value="">Select a venue</option>' +
+            venues.map(venue => `
+                <option value="${escapeHTML(venue.venue_name)}"
+                    ${event?.venue === venue.venue_name ? 'selected' : ''}>
+                    ${escapeHTML(venue.venue_name)}
+                </option>
+            `).join('');
+    }
+} catch (error) {
+    console.error('Venue loading error:', error);
+    venueOptions = '<option value="">Could not load venues</option>';
+    toast('Could not load venues from the database.');
+}
+    openModal(editing ? 'Edit event' : 'Create an event', `
+        <form id="createEventForm" onsubmit="saveEvent(event)">
+            <input type="hidden" name="event_id" value="${editing ? Number(event.event_id) : ''}">
+            <div class="field">
+                <label>Event title *</label>
+                <input name="title" required maxlength="200" placeholder="e.g. Annual Cultural Night" value="${escapeHTML(event?.title || '')}">
+            </div>
+            <div class="field">
+                <label>Description</label>
+                <textarea name="description" placeholder="Tell participants what this event is about.">${escapeHTML(event?.description || '')}</textarea>
+            </div>
+            <div class="formgrid">
+                <div class="field">
+                    <label>Category</label>
+                    <select name="category">
+                        <option value="" ${selectedCategory === '' ? 'selected' : ''}>Select a category</option>
+                        ${['Conference','Workshop','Wedding','Concert','Private event','Public event','Other'].map(category => `<option value="${category}" ${selectedCategory === category ? 'selected' : ''}>${category}</option>`).join('')}
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Capacity</label>
+                    <input name="capacity" type="number" min="1" step="1" placeholder="Leave blank if unlimited" value="${event?.capacity ?? ''}">
+                </div>
+                <div class="field">
+                    <label>Event date *</label>
+                    <input name="event_date" type="date" required value="${escapeHTML(dateValue)}">
+                </div>
+                <div class="field">
+                    <label>Registration fee (BDT)</label>
+                    <input name="registration_fee" type="number" min="0" step="0.01" value="${event?.registration_fee ?? 0}" required>
+                </div>
+                <div class="field">
+                    <label>Start time</label>
+                    <input name="start_time" type="time" value="${escapeHTML(event?.start_time || '')}">
+                </div>
+                <div class="field">
+                    <label>End time</label>
+                    <input name="end_time" type="time" value="${escapeHTML(event?.end_time || '')}">
+                </div>
+                <div class="field span2">
+                    <label>Venue *</label>
+                    <select name="venue" required>
+                        ${venueOptions}
+                    </select>
+                </div>
+            </div>
+            ${editing ? '<p class="muted" style="font-size:12px">Save your changes to update this event. Its current status will remain unchanged.</p>' : '<p class="muted" style="font-size:12px">Your event will be saved as a draft. You can publish it when the details are ready.</p>'}
+            <div class="actions">
+                <button class="btn primary" type="submit">${editing ? 'Save changes' : 'Save as draft'}</button>
+                <button class="btn" type="button" onclick="closeModal()">Cancel</button>
+            </div>
+        </form>
+    `);
+}
+
+async function saveEvent(e) {
+    e.preventDefault();
+    const form = e.target;
+    const submitButton = form.querySelector('button[type="submit"]');
+    const formData = new FormData(form);
+    const eventId = formData.get('event_id');
+    const editing = Boolean(eventId);
+
+    const payload = {
+        title: formData.get('title').trim(),
+        description: formData.get('description').trim(),
+        category: formData.get('category'),
+        venue: formData.get('venue').trim(),
+        event_date: formData.get('event_date'),
+        start_time: formData.get('start_time'),
+        end_time: formData.get('end_time'),
+        registration_fee: formData.get('registration_fee'),
+        capacity: formData.get('capacity')
+    };
+
+    if (payload.start_time && payload.end_time && payload.end_time <= payload.start_time) {
+        toast('End time must be later than start time.');
+        return;
+    }
+
+    submitButton.disabled = true;
+    submitButton.textContent = editing ? 'Saving changes...' : 'Saving...';
+
+    try {
+        const response = await fetch(editing ? `/api/events/${Number(eventId)}` : '/api/events', {
+            method: editing ? 'PUT' : 'POST',
+            headers: {'Content-Type': 'application/json'},
+            credentials: 'same-origin',
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+            toast(data.message || (editing ? 'Could not update event.' : 'Could not create event.'));
+            return;
+        }
+
+        closeModal();
+        toast(editing ? 'Event updated successfully.' : 'Event saved as draft.');
+        await loadMyEvents();
+    } catch (error) {
+        console.error('Save event error:', error);
+        toast('Could not connect to the server.');
+    } finally {
+        submitButton.disabled = false;
+        submitButton.textContent = editing ? 'Save changes' : 'Save as draft';
+    }
+}
+
+async function loadOrganizerDashboard() {
+    const ids = ['upcomingEventsStat','registrationsStat','pendingPaymentsStat','budgetStat',
+        'organizerSchedule','organizerRecentRegistrations','organizerEventStatuses'];
+    try {
+        const response = await fetch('/api/events/dashboard', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load dashboard.');
+
+        const stats = data.stats || {};
+        document.getElementById('upcomingEventsStat').innerHTML = stat('Upcoming events', Number(stats.upcoming_events || 0), 'Your upcoming events');
+        document.getElementById('registrationsStat').innerHTML = stat('Recent registrations', Number(stats.recent_registrations || 0), 'In the last 7 days');
+        document.getElementById('pendingPaymentsStat').innerHTML = stat('Pending payments', '৳' + Number(stats.pending_payments || 0).toLocaleString('en-BD'), 'Awaiting payment');
+        document.getElementById('budgetStat').innerHTML = stat('Budget remaining', '৳' + Number(stats.budget_remaining || 0).toLocaleString('en-BD'), 'Across your events');
+
+        const schedule = data.schedule || [];
+        document.getElementById('organizerSchedule').innerHTML = schedule.length
+            ? table(['Event','Date','Time','Venue'], schedule.map(x => [escapeHTML(x.title), escapeHTML(String(x.event_date || '').slice(0,10)), escapeHTML(x.start_time || '—'), escapeHTML(x.venue_name || 'Not assigned')]))
+            : '<p class="muted">No upcoming events scheduled yet.</p>';
+
+        const recent = data.recent_registrations || [];
+        document.getElementById('organizerRecentRegistrations').innerHTML = recent.length
+            ? table(['Participant','Event','Registered','Status'], recent.map(x => [escapeHTML(x.participant_name), escapeHTML(x.event_title), escapeHTML(x.registered_at || ''), badge(x.registration_status)]))
+            : '<p class="muted">No recent registrations.</p>';
+
+        const events = data.event_statuses || [];
+        document.getElementById('organizerEventStatuses').innerHTML = events.length
+            ? table(['Event','Date','Venue','Status'], events.map(x => [escapeHTML(x.title), escapeHTML(String(x.event_date || '').slice(0,10)), escapeHTML(x.venue_name || 'Not assigned'), badge(x.status)]))
+            : '<p class="muted">You have not created any events yet.</p>';
+    } catch (error) {
+        console.error('Organizer dashboard error:', error);
+        for (const id of ids) {
+            const el = document.getElementById(id);
+            if (el) el.innerHTML = '<p class="muted">Dashboard data will appear after the dashboard API is connected.</p>';
+        }
+    }
+}
+
+async function loadMyEvents() {
+    const container = document.getElementById('myEventsContainer');
+    if (!container) return;
+    container.innerHTML = '<div class="empty">Loading your events...</div>';
+
+    try {
+        const response = await fetch('/api/events/mine', {
+            credentials: 'same-origin'
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+            container.innerHTML = `<div class="empty">${escapeHTML(data.message || 'Could not load your events.')}</div>`;
+            return;
+        }
+
+        const events = data.events || [];
+        if (events.length === 0) {
+            container.innerHTML = `
+                <div class="empty">
+                    <h3>You haven't created any events yet.</h3>
+                    <p>Create your first event to get started.</p>
+                    <button class="btn primary" onclick="openCreateEventModal()">+ Create event</button>
+                </div>`;
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="cardhead">
+                <h3>Your events (${events.length})</h3>
+                <button class="btn" onclick="loadMyEvents()">Refresh</button>
+            </div>
+            <div class="tablewrap">
+                <table>
+                    <thead><tr><th>Event</th><th>Date</th><th>Venue</th><th>Fee</th><th>Status</th><th>Action</th></tr></thead>
+                    <tbody>
+                        ${events.map(event => {
+                            const dateText = event.event_date ? String(event.event_date).slice(0, 10) : '—';
+                            const statusClass = event.status === 'draft' ? 'amber' : event.status === 'cancelled' ? 'red' : '';
+                            const eventId = Number(event.event_id);
+                            const action = `
+                                <div class="actions" style="gap:6px;flex-wrap:wrap">
+                                    <button class="btn soft" onclick="editEvent(${eventId})">Edit</button>
+                                    ${event.status === 'draft' ? `<button class="btn soft" onclick="publishEvent(${eventId})">Publish</button><button class="btn soft" onclick="deleteEvent(${eventId})">Delete</button>` : ''}
+                                    ${event.status === 'published' ? `<button class="btn soft" onclick="cancelEvent(${eventId})">Cancel event</button>` : ''}
+                                </div>`;
+                            return `<tr>
+                                <td><b>${escapeHTML(event.title)}</b><div class="muted">${escapeHTML(event.category || 'Uncategorised')}</div></td>
+                                <td>${escapeHTML(dateText)}</td>
+                                <td>${escapeHTML(event.venue || 'Not specified')}</td>
+                                <td>৳${Number(event.registration_fee || 0).toFixed(2)}</td>
+                                <td><span class="pill ${statusClass}">${escapeHTML(event.status)}</span></td>
+                                <td>${action}</td>
+                            </tr>`;
+                        }).join('')}
+                    </tbody>
+                </table>
+            </div>`;
+    } catch (error) {
+        console.error('Load events error:', error);
+        container.innerHTML = '<div class="empty">Could not connect to the server. Please try again.</div>';
+    }
+}
+
+async function deleteEvent(eventId) {
+    if (!confirm('Delete this draft event permanently? This cannot be undone.')) return;
+    try {
+        const response = await fetch(`/api/events/${Number(eventId)}`, {
+            method: 'DELETE',
+            credentials: 'same-origin'
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            toast(data.message || 'Could not delete event.');
+            return;
+        }
+        toast('Draft event deleted.');
+        await loadMyEvents();
+    } catch (error) {
+        console.error('Delete event error:', error);
+        toast('Could not connect to the server.');
+    }
+}
+
+async function cancelEvent(eventId) {
+    if (!confirm('Cancel this published event? Participants will no longer be able to register. Existing registrations and payment records will be kept.')) return;
+    try {
+        const response = await fetch(`/api/events/${Number(eventId)}/cancel`, {
+            method: 'PUT',
+            credentials: 'same-origin'
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            toast(data.message || 'Could not cancel event.');
+            return;
+        }
+        toast('Event cancelled. Its records have been preserved.');
+        await loadMyEvents();
+    } catch (error) {
+        console.error('Cancel event error:', error);
+        toast('Could not connect to the server.');
+    }
+}
+
+async function publishEvent(eventId) {
+    if (!confirm('Publish this event? Participants will be able to see it.')) return;
+    try {
+        const response = await fetch(`/api/events/${eventId}/publish`, {
+            method: 'PUT',
+            credentials: 'same-origin'
+        });
+        const data = await response.json();
+
+        if (!response.ok) {
+            toast(data.message || 'Could not publish event.');
+            return;
+        }
+
+        toast('Event published successfully.');
+        await loadMyEvents();
+    } catch (error) {
+        console.error('Publish event error:', error);
+        toast('Could not connect to the server.');
+    }
+}
+
+function escapeHTML(value) {
+    return String(value ?? '').replace(/[&<>"']/g, character => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[character]);
+}
+
+function openEvent(name) {
+    const event = state.events.find(e=>e.name===name);
+    if (!event) return;
+
+    openModal(event.name,`
+        <p>${event.category}</p>
+        <p>${event.date} · ${event.venue}</p>
+        <p>${event.registered} registered out of ${event.capacity}</p>
+        <p>Status: ${event.status}</p>
+    `);
+}
+
+function addGuest() {
+    openModal('Add guest',`
+        <form onsubmit="saveGuest(event)">
+            <div class="field"><label>Full name</label><input name="name" required></div>
+            <div class="field"><label>Email</label><input name="email" type="email" required></div>
+            <div class="field"><label>Ticket type</label>
+                <select name="ticket"><option>General</option><option>Student</option><option>Speaker</option></select>
+            </div>
+            <button class="btn primary">Add guest</button>
+        </form>
+    `);
+}
+
+function saveGuest(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    state.registrations.unshift([f.get('name'),f.get('ticket'),'Pending','Just now']);
+    closeModal();
+    go('registrations');
+    toast('Guest added.');
+}
+
+async function loadVenues() {
+    const container = document.getElementById('venuesContainer');
+    if (!container) return;
+    try {
+        const response = await fetch('/api/venues', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not load venues.');
+        const venues = data.venues || [];
+        if (!venues.length) {
+            container.innerHTML = '<div class="card empty">No venues have been added yet. Use “Add venue” to create your first venue.</div>';
+            return;
+        }
+        container.innerHTML = `<div class="grid three">${venues.map(v => `
+            <div class="card">
+                <div class="cardhead"><h3>${escapeHTML(v.venue_name)}</h3>${badge(v.status || 'available')}</div>
+                <p class="muted">${escapeHTML(v.address || 'No address provided')}</p>
+                <p>${v.capacity ? `${escapeHTML(v.capacity)} seats` : 'Capacity not specified'}</p>
+                <b>৳${Number(v.rental_price || 0).toLocaleString('en-BD')} / day</b>
+                ${v.contact_person ? `<p class="muted">Contact: ${escapeHTML(v.contact_person)}</p>` : ''}
+                <div class="actions" style="margin-top:16px">
+                    <button class="btn" onclick="editVenue(${Number(v.venue_id)})">Edit</button>
+                    <button class="btn danger" onclick="deleteVenue(${Number(v.venue_id)})">Delete</button>
+                </div>
+            </div>`).join('')}</div>`;
+    } catch (error) {
+        console.error('Load venues error:', error);
+        container.innerHTML = `<div class="card"><p class="muted">${escapeHTML(error.message || 'Could not load venues.')}</p><button class="btn" onclick="loadVenues()">Try again</button></div>`;
+    }
+}
+
+function addVenue() {
+    openVenueForm(null);
+}
+
+async function editVenue(venueId) {
+    try {
+        const response = await fetch('/api/venues', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not load venue details.');
+        const venue = (data.venues || []).find(item => Number(item.venue_id) === Number(venueId));
+        if (!venue) throw new Error('Venue not found.');
+        openVenueForm(venue);
+    } catch (error) {
+        toast(error.message || 'Could not load venue details.');
+    }
+}
+
+function openVenueForm(venue) {
+    const editing = Boolean(venue);
+    openModal(editing ? 'Edit venue' : 'Add venue', `
+        <form onsubmit="saveVenue(event, ${editing ? Number(venue.venue_id) : 'null'})">
+            <div class="field"><label>Venue name *</label><input name="venue_name" required maxlength="150" value="${escapeHTML(venue?.venue_name || '')}"></div>
+            <div class="field"><label>Address</label><textarea name="address">${escapeHTML(venue?.address || '')}</textarea></div>
+            <div class="grid two">
+                <div class="field"><label>Capacity</label><input name="capacity" type="number" min="1" value="${escapeHTML(venue?.capacity || '')}"></div>
+                <div class="field"><label>Rental price per day (BDT)</label><input name="rental_price" type="number" min="0" step="0.01" value="${escapeHTML(venue?.rental_price ?? '0')}"></div>
+            </div>
+            <div class="grid two">
+                <div class="field"><label>Contact person</label><input name="contact_person" value="${escapeHTML(venue?.contact_person || '')}"></div>
+                <div class="field"><label>Phone</label><input name="phone" type="tel" value="${escapeHTML(venue?.phone || '')}"></div>
+            </div>
+            <div class="field"><label>Description</label><textarea name="description">${escapeHTML(venue?.description || '')}</textarea></div>
+            <div class="field"><label>Status</label><select name="status"><option value="available" ${venue?.status !== 'unavailable' ? 'selected' : ''}>Available</option><option value="unavailable" ${venue?.status === 'unavailable' ? 'selected' : ''}>Unavailable</option></select></div>
+            <button class="btn primary" type="submit">${editing ? 'Save changes' : 'Save venue'}</button>
+        </form>`);
+}
+
+async function saveVenue(event, venueId) {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const payload = Object.fromEntries(form.entries());
+    payload.capacity = payload.capacity ? Number(payload.capacity) : null;
+    payload.rental_price = Number(payload.rental_price || 0);
+    try {
+        const response = await fetch(venueId ? `/api/venues/${venueId}` : '/api/venues', {
+            method: venueId ? 'PUT' : 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not save venue.');
+        closeModal();
+        toast(data.message || 'Venue saved successfully.');
+        await loadVenues();
+    } catch (error) {
+        toast(error.message || 'Could not save venue.');
+    }
+}
+
+async function deleteVenue(venueId) {
+    if (!confirm('Delete this venue?')) return;
+    try {
+        const response = await fetch(`/api/venues/${venueId}`, { method: 'DELETE', credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not delete venue.');
+        toast(data.message || 'Venue deleted.');
+        await loadVenues();
+    } catch (error) {
+        toast(error.message || 'Could not delete venue.');
+    }
+}
+
+
+async function loadVendors() {
+    const container = document.getElementById('vendorsContainer');
+    if (!container) return;
+
+    container.innerHTML = '<div class="card"><p class="muted">Loading...</p></div>';
+
+    try {
+        await loadVendorDirectory(container);
+    } catch (error) {
+        console.error('Load vendors error:', error);
+        container.innerHTML = `
+            <div class="card">
+                <p class="muted">${escapeHTML(error.message || 'Could not load vendors.')}</p>
+                <button class="btn" onclick="loadVendors()">Try again</button>
+            </div>`;
+    }
+}
+async function loadMyVendorProfile(container) {
+    if (!container) return;
+    try {
+        const response = await fetch('/api/vendors/me', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load your profile.');
+        const profile = data.profile || {};
+        container.innerHTML = `
+            <div class="card">
+                <div class="cardhead"><h3>Business Information</h3></div>
+                <form onsubmit="saveMyVendorProfile(event)">
+                    <div class="field"><label>Business Name *</label><input name="vendor_name" required value="${escapeHTML(profile.vendor_name || '')}"></div>
+                    <div class="field"><label>Contact Person</label><input name="contact_person" value="${escapeHTML(profile.contact_person || '')}"></div>
+                    <div class="formgrid">
+                        <div class="field"><label>Email</label><input name="email" type="email" value="${escapeHTML(profile.email || '')}"></div>
+                        <div class="field"><label>Phone</label><input name="phone" value="${escapeHTML(profile.phone || '')}"></div>
+                    </div>
+                    <div class="field"><label>Business Address</label><textarea name="address">${escapeHTML(profile.address || '')}</textarea></div>
+                    <button type="submit" class="btn primary">Save Business Information</button>
+                </form>
+            </div>`;
+    } catch (error) {
+        console.error('Load vendor profile error:', error);
+        container.innerHTML = `<div class="card"><p class="muted">${escapeHTML(error.message || 'Could not load your profile.')}</p><button class="btn" onclick="loadMyVendorProfile(document.getElementById('vendorProfileContainer'))">Try again</button></div>`;
+    }
+}
+
+async function loadMyVendorServices(container) {
+    if (!container) return;
+    try {
+        const response = await fetch('/api/vendors/me', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.message || 'Could not load your services.');
+        const services = data.services || [];
+        window.myVendorServices = services;
+        container.innerHTML = services.length ? `
+            <div class="grid three">
+                ${services.map(service => `
+                    <div class="card">
+                        <div class="cardhead"><h3>${escapeHTML(service.service_name)}</h3></div>
+                        <p class="muted">${escapeHTML(service.description || 'No description provided.')}</p>
+                        <strong>৳${Number(service.min_price).toLocaleString('en-BD')} – ৳${Number(service.max_price).toLocaleString('en-BD')}</strong>
+                        <div class="actions" style="margin-top:16px">
+                            <button class="btn" onclick="editVendorService(${Number(service.service_id)})">Edit</button>
+                            <button class="btn danger" onclick="deleteVendorService(${Number(service.service_id)})">Delete</button>
+                        </div>
+                    </div>`).join('')}
+            </div>` : `
+            <div class="card empty">
+                <h3>You haven't added any services yet.</h3>
+                <p>Add the services your business provides, along with a price range for each service.</p>
+                <button class="btn primary" onclick="openVendorServiceForm()">+ Add your first service</button>
+            </div>`;
+    } catch (error) {
+        console.error('Load vendor services error:', error);
+        container.innerHTML = `<div class="card"><p class="muted">${escapeHTML(error.message || 'Could not load your services.')}</p><button class="btn" onclick="loadMyVendorServices(document.getElementById('vendorServicesContainer'))">Try again</button></div>`;
+    }
+}
+
+// ORGANIZER: LOAD VENDOR DIRECTORY
+
+async function loadVendorDirectory(container) {
+    const response = await fetch('/api/vendors', { credentials: 'same-origin' });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.message || 'Could not load vendor directory.');
+
+    const vendors = Array.isArray(data) ? data : (data.vendors || []);
+    window.organizerVendorDirectory = vendors;
+
+    container.innerHTML = vendors.length ? `
+        <div class="grid three">
+            ${vendors.map(vendor => `
+                <div class="card">
+                    <h3>${escapeHTML(vendor.vendor_name)}</h3>
+                    <p class="muted">${escapeHTML(vendor.account_name || vendor.contact_person || '')}</p>
+                    <p>${escapeHTML(vendor.email || '')}</p>
+                    <p>${escapeHTML(vendor.phone || '')}</p>
+                    <p class="muted">${escapeHTML(vendor.address || '')}</p>
+                    <hr>
+                    <div class="cardhead"><h4>Services (${(vendor.services || []).length})</h4>
+                        <button class="btn primary" onclick="openServiceRequestModal(${Number(vendor.vendor_id)})">Request</button>
+                    </div>
+                    ${(vendor.services || []).length ? vendor.services.map(service => `
+                        <div style="padding:10px 0;border-bottom:1px solid var(--line);">
+                            <strong>${escapeHTML(service.service_name)}</strong>
+                            <p class="muted">${escapeHTML(service.description || '')}</p>
+                            <strong>৳${Number(service.min_price).toLocaleString('en-BD')} – ৳${Number(service.max_price).toLocaleString('en-BD')}</strong>
+                        </div>
+                    `).join('') : '<p class="muted">No services listed.</p>'}
+                </div>
+            `).join('')}
+        </div>
+    ` : `<div class="card empty">No vendors have created their business profiles yet.</div>`;
+}
+
+// ORGANIZER: CREATE A REQUEST FOR ONE OR MORE VENDOR SERVICES
+async function openServiceRequestModal(preselectedVendorId = null) {
+    try {
+        let vendors = window.organizerVendorDirectory;
+        if (!vendors) {
+            const vendorResponse = await fetch('/api/vendors', { credentials: 'same-origin' });
+            const vendorData = await vendorResponse.json();
+            if (!vendorResponse.ok) throw new Error(vendorData.message || 'Could not load vendors.');
+            vendors = Array.isArray(vendorData) ? vendorData : (vendorData.vendors || []);
+            window.organizerVendorDirectory = vendors;
+        }
+
+        const eventResponse = await fetch('/api/events/mine', { credentials: 'same-origin' });
+        const eventData = await eventResponse.json();
+        if (!eventResponse.ok) throw new Error(eventData.message || 'Could not load your events.');
+        const events = (eventData.events || []).filter(event => event.status !== 'cancelled');
+
+        if (!events.length) {
+            toast('Create an event before requesting vendor services.');
+            return;
+        }
+
+        const vendorsWithServices = vendors.filter(vendor => (vendor.services || []).length > 0);
+        if (!vendorsWithServices.length) {
+            toast('There are no vendor services available to request yet.');
+            return;
+        }
+
+        const eventOptions = events.map(event => `
+            <option value="${Number(event.event_id)}">${escapeHTML(event.title)} · ${escapeHTML(String(event.event_date || '').slice(0,10))}</option>
+        `).join('');
+
+        const vendorSections = vendorsWithServices.map(vendor => `
+            <div class="card" style="margin:10px 0;padding:14px">
+                <h4 style="margin:0 0 8px">${escapeHTML(vendor.vendor_name)}</h4>
+                ${(vendor.services || []).map(service => `
+                    <label style="display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line);cursor:pointer">
+                        <input class="service-request-check" type="checkbox"
+                            data-vendor-id="${Number(vendor.vendor_id)}"
+                            data-service-id="${Number(service.service_id)}"
+                            data-min-price="${Number(service.min_price)}"
+                            ${preselectedVendorId && Number(preselectedVendorId) === Number(vendor.vendor_id) ? 'checked' : ''}
+                            style="margin-top:4px">
+                        <span style="flex:1">
+                            <strong>${escapeHTML(service.service_name)}</strong>
+                            <small class="muted" style="display:block">${escapeHTML(service.description || 'No description provided.')}</small>
+                            <small class="muted">Price range: ৳${Number(service.min_price).toLocaleString('en-BD')} – ৳${Number(service.max_price).toLocaleString('en-BD')}</small>
+                        </span>
+                        <span style="width:145px">
+                            <small class="muted" style="display:block">Proposed price (৳)</small>
+                            <input class="service-request-price" type="number" min="0" step="0.01" value="${Number(service.min_price)}" style="width:100%">
+                        </span>
+                    </label>
+                `).join('')}
+            </div>
+        `).join('');
+
+        openModal('Request vendor services', `
+            <form onsubmit="submitServiceRequests(event)">
+                <div class="field">
+                    <label>Event *</label>
+                    <select name="event_id" required>${eventOptions}</select>
+                </div>
+                <p class="muted">Choose one or more services. You can select services from different vendors in the same request.</p>
+                <div style="max-height:48vh;overflow:auto;padding-right:4px">${vendorSections}</div>
+                <div class="field" style="margin-top:14px">
+                    <label>Notes for vendors (optional)</label>
+                    <textarea name="notes" placeholder="Add requirements, timing or other details for the selected vendors"></textarea>
+                </div>
+                <div class="actions" style="justify-content:flex-end">
+                    <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+                    <button type="submit" class="btn primary">Send service requests</button>
+                </div>
+            </form>
+        `);
+    } catch (error) {
+        console.error('Open service request error:', error);
+        toast(error.message || 'Could not prepare service request.');
+    }
+}
+
+async function submitServiceRequests(event) {
+    event.preventDefault();
+    const form = event.target;
+    const selected = [...form.querySelectorAll('.service-request-check:checked')];
+    if (!selected.length) {
+        toast('Select at least one service to request.');
+        return;
+    }
+
+    const items = selected.map(checkbox => {
+        const row = checkbox.closest('label');
+        const price = Number(row.querySelector('.service-request-price').value);
+        return {
+            vendor_id: Number(checkbox.dataset.vendorId),
+            service_id: Number(checkbox.dataset.serviceId),
+            agreed_price: price,
+            notes: form.elements.notes.value.trim()
+        };
+    });
+
+    if (items.some(item => !Number.isFinite(item.agreed_price) || item.agreed_price < 0)) {
+        toast('Please enter a valid proposed price for every selected service.');
+        return;
+    }
+
+    try {
+        const response = await fetch('/api/assignments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({ event_id: Number(form.elements.event_id.value), items })
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not send service requests.');
+        closeModal();
+        toast(data.message || 'Service requests sent successfully.');
+        await loadOrganizerAssignments();
+    } catch (error) {
+        console.error('Submit service requests error:', error);
+        toast(error.message || 'Could not send service requests.');
+    }
+}
+
+// ORGANIZER: VIEW REQUESTED AND CONFIRMED SERVICES
+async function loadOrganizerAssignments() {
+    const container = document.getElementById('organizerAssignmentsContainer');
+    if (!container) return;
+    container.innerHTML = '<p class="muted">Loading your service requests...</p>';
+    try {
+        const response = await fetch('/api/assignments/organizer', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not load service requests.');
+        const assignments = data.assignments || [];
+        container.innerHTML = assignments.length ? table(
+            ['Event','Vendor','Service','Proposed price','Status','Requested'],
+            assignments.map(item => [
+                escapeHTML(item.event_title),
+                escapeHTML(item.vendor_name),
+                escapeHTML(item.service_name || 'Service unavailable'),
+                `৳${Number(item.agreed_price || 0).toLocaleString('en-BD')}`,
+                badge(item.status.charAt(0).toUpperCase() + item.status.slice(1)),
+                escapeHTML(String(item.created_at || '').slice(0,10))
+            ])
+        ) : '<div class="empty">You have not requested any vendor services yet.</div>';
+    } catch (error) {
+        console.error('Load organizer assignments error:', error);
+        container.innerHTML = `<p class="muted">${escapeHTML(error.message || 'Could not load service requests.')}</p>`;
+    }
+}
+
+// VENDOR: VIEW REQUESTS AND CONFIRM SERVICE ASSIGNMENTS
+async function loadVendorAssignments() {
+    const container = document.getElementById('vendorAssignmentsContainer');
+    if (!container) return;
+    container.innerHTML = '<div class="card"><p class="muted">Loading your assignments...</p></div>';
+    try {
+        const response = await fetch('/api/assignments/vendor', { credentials: 'same-origin' });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not load assignments.');
+        const assignments = data.assignments || [];
+        if (!assignments.length) {
+            container.innerHTML = '<div class="card empty"><h3>No assignments yet</h3><p>Service requests from organizers will appear here.</p></div>';
+            return;
+        }
+        container.innerHTML = `<div class="grid two">${assignments.map(item => `
+            <div class="card">
+                <div class="cardhead"><h3>${escapeHTML(item.event_title)}</h3>${badge(item.status.charAt(0).toUpperCase() + item.status.slice(1))}</div>
+                <p><strong>Service:</strong> ${escapeHTML(item.service_name || 'Service unavailable')}</p>
+                <p><strong>Organizer:</strong> ${escapeHTML(item.organizer_name || '')}</p>
+                <p><strong>Date:</strong> ${escapeHTML(String(item.event_date || '').slice(0,10))}</p>
+                <p><strong>Venue:</strong> ${escapeHTML(item.venue || 'Not specified')}</p>
+                <p><strong>Proposed price:</strong> ৳${Number(item.agreed_price || 0).toLocaleString('en-BD')}</p>
+                ${item.notes ? `<p class="muted"><strong>Notes:</strong> ${escapeHTML(item.notes)}</p>` : ''}
+                ${item.status === 'requested' ? `
+                    <div class="actions">
+                        <button class="btn primary" onclick="confirmVendorAssignment(${Number(item.assignment_id)})">
+                            Confirm request
+                        </button>
+                        <button class="btn danger" onclick="declineVendorAssignment(${Number(item.assignment_id)})">
+                            Decline
+                        </button>
+                    </div>
+                ` : ''}            </div>
+        `).join('')}</div>`;
+    } catch (error) {
+        console.error('Load vendor assignments error:', error);
+        container.innerHTML = `<div class="card"><p class="muted">${escapeHTML(error.message || 'Could not load assignments.')}</p><button class="btn" onclick="loadVendorAssignments()">Try again</button></div>`;
+    }
+}
+
+async function confirmVendorAssignment(assignmentId) {
+    if (!confirm('Confirm this service request?')) return;
+    try {
+        const response = await fetch(`/api/assignments/${Number(assignmentId)}/confirm`, {
+            method: 'PATCH', credentials: 'same-origin'
+        });
+        const data = await response.json();
+        if (!response.ok || !data.success) throw new Error(data.message || 'Could not confirm this request.');
+        toast(data.message || 'Assignment confirmed.');
+        await loadVendorAssignments();
+    } catch (error) {
+        console.error('Confirm assignment error:', error);
+        toast(error.message || 'Could not confirm this request.');
+    }
+}
+async function declineVendorAssignment(assignmentId) {
+    if (!confirm('Decline this service request?')) return;
+
+    try {
+        const response = await fetch(
+            `/api/assignments/${Number(assignmentId)}/decline`,
+            {
+                method: 'PATCH',
+                credentials: 'same-origin'
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not decline this request.');
+        }
+
+        toast(data.message || 'Assignment declined.');
+        await loadVendorAssignments();
+
+    } catch (error) {
+        console.error('Decline assignment error:', error);
+        toast(error.message || 'Could not decline this request.');
+    }
+}
+
+// VENDOR: LOAD OWN PAYMENTS
+async function loadVendorPayments() {
+    const container = document.getElementById('vendorPaymentsContainer');
+    if (!container) return;
+
+    container.innerHTML = '<div class="card"><p class="muted">Loading payments...</p></div>';
+
+    try {
+        const response = await fetch('/api/assignments/payments/vendor', {
+            credentials: 'same-origin'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not load payments.');
+        }
+
+        const payments = data.payments || [];
+
+        const pending = payments.filter(p => p.status === 'pending');
+        const paid = payments.filter(p => p.status === 'paid');
+
+        const totalPending = pending.reduce((sum, p) => sum + Number(p.amount), 0);
+        const totalPaid = paid.reduce((sum, p) => sum + Number(p.amount), 0);
+
+        container.innerHTML = `
+            <div class="grid stats">
+                ${stat('Pending payments',
+                    '৳' + totalPending.toLocaleString('en-BD'),
+                    pending.length + ' payment(s) awaiting payment')}
+                ${stat('Paid payments',
+                    '৳' + totalPaid.toLocaleString('en-BD'),
+                    paid.length + ' payment(s) marked as paid')}
+            </div>
+
+            <div class="card">
+                <div class="cardhead">
+                    <h3>Service payments</h3>
+                    <span class="pill"> ${payments.length} total</span>
+                </div>
+
+                ${payments.length ? table(
+                    ['Event', 'Service', 'Event date', 'Amount', 'Status', 'Action'],
+                    payments.map(p => [
+                        escapeHTML(p.event_title),
+                        escapeHTML(p.service_name || 'Service unavailable'),
+                        escapeHTML(String(p.event_date || '').slice(0, 10)),
+                        '৳' + Number(p.amount).toLocaleString('en-BD'),
+                        badge(p.status.charAt(0).toUpperCase() + p.status.slice(1)),
+                        p.status === 'pending'
+                            ? `<button class="btn primary" onclick="markVendorPaymentPaid(${Number(p.payment_id)})">Mark as Paid</button>`
+                            : '<span class="muted">Completed</span>'
+                    ])
+                ) : `
+                    <div class="empty">
+                        <h3>No payments to show yet</h3>
+                        <p>A payment record will appear here when you confirm an organizer's assignment.</p>
+                    </div>
+                `}
+            </div>
+        `;
+
+    } catch (error) {
+        console.error('Load vendor payments error:', error);
+
+        container.innerHTML = `
+            <div class="card">
+                <p class="muted">${escapeHTML(error.message || 'Could not load payments.')}</p>
+                <button class="btn" onclick="loadVendorPayments()">Try again</button>
+            </div>`;
+    }
+}
+
+
+// VENDOR: MARK PAYMENT AS PAID
+async function markVendorPaymentPaid(paymentId) {
+    if (!confirm('Mark this payment as paid?')) return;
+
+    try {
+        const response = await fetch(
+            `/api/assignments/payments/${Number(paymentId)}/mark-paid`,
+            {
+                method: 'PATCH',
+                credentials: 'same-origin'
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not update payment.');
+        }
+
+        toast(data.message || 'Payment marked as paid.');
+
+        await loadVendorPayments();
+
+    } catch (error) {
+        console.error('Mark payment as paid error:', error);
+        toast(error.message || 'Could not update payment.');
+    }
+}
+
+// VENDOR: SAVE BUSINESS INFORMATION
+
+async function saveMyVendorProfile(event) {
+    event.preventDefault();
+
+    const profile = Object.fromEntries(new FormData(event.target).entries());
+
+    try {
+        const response = await fetch('/api/vendors/me', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(profile)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not save business information.');
+        }
+
+        toast('Business information saved successfully.');
+        await loadMyVendorProfile(document.getElementById('vendorProfileContainer'));
+
+    } catch (error) {
+        console.error('Save vendor profile error:', error);
+        toast(error.message || 'Could not save business information.');
+    }
+}
+
+// VENDOR: ADD OR EDIT A SERVICE
+
+function openVendorServiceForm(service = null) {
+    const editing = Boolean(service);
+
+    openModal(editing ? 'Edit Service' : 'Add Service', `
+        <form onsubmit="saveVendorService(event, ${editing ? Number(service.service_id) : 'null'})">
+
+            <div class="field">
+                <label>Service Name *</label>
+                <input name="service_name" required
+                    value="${escapeHTML(service?.service_name || '')}"
+                    placeholder="e.g. Photography">
+            </div>
+
+            <div class="field">
+                <label>Description</label>
+                <textarea name="description"
+                    placeholder="Describe the service">${escapeHTML(service?.description || '')}</textarea>
+            </div>
+
+            <div class="formgrid">
+                <div class="field">
+                    <label>Minimum Price (BDT) *</label>
+                    <input name="min_price" type="number" min="0" step="0.01" required
+                        value="${service?.min_price ?? ''}">
+                </div>
+
+                <div class="field">
+                    <label>Maximum Price (BDT) *</label>
+                    <input name="max_price" type="number" min="0" step="0.01" required
+                        value="${service?.max_price ?? ''}">
+                </div>
+            </div>
+
+            <div class="actions">
+                <button type="submit" class="btn primary">
+                    ${editing ? 'Update Service' : 'Add Service'}
+                </button>
+                <button type="button" class="btn" onclick="closeModal()">Cancel</button>
+            </div>
+        </form>
+    `);
+}
+
+function editVendorService(serviceId) {
+    const service = (window.myVendorServices || []).find(
+        item => Number(item.service_id) === Number(serviceId)
+    );
+
+    if (!service) {
+        toast('Service not found.');
+        return;
+    }
+
+    openVendorServiceForm(service);
+}
+
+// VENDOR: SAVE SERVICE
+
+async function saveVendorService(event, serviceId = null) {
+    event.preventDefault();
+
+    const formData = new FormData(event.target);
+
+    const service = {
+        service_name: formData.get('service_name').trim(),
+        description: formData.get('description').trim(),
+        min_price: Number(formData.get('min_price')),
+        max_price: Number(formData.get('max_price'))
+    };
+
+    if (service.max_price < service.min_price) {
+        toast('Maximum price cannot be lower than minimum price.');
+        return;
+    }
+
+    const url = serviceId
+        ? `/api/vendors/me/services/${serviceId}`
+        : '/api/vendors/me/services';
+
+    try {
+        const response = await fetch(url, {
+            method: serviceId ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify(service)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not save service.');
+        }
+
+        closeModal();
+        toast(serviceId ? 'Service updated successfully.' : 'Service added successfully.');
+        await loadMyVendorServices(document.getElementById('vendorServicesContainer'));
+
+    } catch (error) {
+        console.error('Save vendor service error:', error);
+        toast(error.message || 'Could not save service.');
+    }
+}
+
+// VENDOR: DELETE SERVICE
+
+async function deleteVendorService(serviceId) {
+    if (!confirm('Are you sure you want to delete this service?')) return;
+
+    try {
+        const response = await fetch(`/api/vendors/me/services/${serviceId}`, {
+            method: 'DELETE',
+            credentials: 'same-origin'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not delete service.');
+        }
+
+        toast('Service deleted successfully.');
+        await loadMyVendorServices(document.getElementById('vendorServicesContainer'));
+
+    } catch (error) {
+        console.error('Delete vendor service error:', error);
+        toast(error.message || 'Could not delete service.');
+    }
+}
+
+function addExpense() {
+    openModal('Add expense',`
+        <form onsubmit="saveExpense(event)">
+            <div class="field"><label>Expense name</label><input name="name" required></div>
+            <div class="field"><label>Amount (BDT)</label><input name="amount" type="number" min="1" required></div>
+            <div class="field"><label>Status</label>
+                <select name="status"><option>Pending</option><option>Confirmed</option><option>Booked</option></select>
+            </div>
+            <button class="btn primary">Save expense</button>
+        </form>
+    `);
+}
+
+function saveExpense(e) {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    state.expenses.push([f.get('name'),'৳'+f.get('amount'),f.get('status')]);
+    closeModal();
+    go('payments');
+    toast('Expense recorded.');
+}
+
+function sendMessage() {
+    const subject = document.getElementById('msgSubject').value;
+    const body = document.getElementById('msgBody').value;
+
+    if (!subject || !body) {
+        toast('Enter a subject and message.');
+        return;
+    }
+
+    state.announcements.unshift({subject,body});
+    document.getElementById('messagesList').innerHTML =
+        state.announcements.map(a=>`<p><b>${a.subject}</b><br>${a.body}</p>`).join('');
+
+    toast('Announcement saved.');
+}
+
+function searchCheckin() {
+    const query = document.getElementById('checkQuery').value.trim();
+
+    if (!query) {
+        toast('Enter a name or ticket ID.');
+        return;
+    }
+
+    document.getElementById('checkResult').innerHTML =
+        `<p>Search result: ${query}</p><span class="pill">Ready for check-in</span>`;
+}
+
+/* ADMIN APPROVALS */
+
+async function loadRoleRequests() {
+    const container = document.getElementById('approvalTable');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/admin/role-requests', {
+            credentials:'same-origin'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            container.innerHTML = `<p class="muted">${data.message || 'Could not load requests.'}</p>`;
+            return;
+        }
+
+        const requests = Array.isArray(data) ? data : data.requests;
+
+        if (!requests || requests.length === 0) {
+            container.innerHTML = '<div class="empty">There are no pending approval requests.</div>';
+            return;
+        }
+
+        container.innerHTML = table(
+            ['Name','Email','Requested role','Submitted','Action'],
+            requests.map(request=>[
+                request.full_name,
+                request.email,
+                request.requested_role || 'Unknown role',
+                request.created_at ? new Date(request.created_at).toLocaleDateString() : '—',
+                `<button class="btn soft" onclick="reviewRequest(${request.request_id},'approve')">Approve</button>
+                 <button class="btn danger" onclick="reviewRequest(${request.request_id},'reject')">Reject</button>`
+            ])
+        );
+
+    } catch (error) {
+        container.innerHTML = '<p class="muted">Could not connect to the server.</p>';
+    }
+}
+
+async function reviewRequest(id, action) {
+    if (!confirm(`Are you sure you want to ${action} this request?`)) return;
+
+    try {
+        const response = await fetch(`/api/admin/role-requests/${id}/${action}`, {
+            method:'PUT',
+            credentials:'same-origin'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            toast(data.message || 'Action failed.');
+            return;
+        }
+
+        toast(`Request ${action}d successfully.`);
+        loadRoleRequests();
+
+    } catch (error) {
+        toast('Could not connect to the server.');
+    }
+}
+
+/* START APPLICATION */
+
+checkLogin();
+</script>
+
+</body>
+</html>
