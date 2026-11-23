@@ -1165,6 +1165,7 @@ if (page === 'payments') {
     if (page === 'vendorServices') loadMyVendorServices(document.getElementById('vendorServicesContainer'));
     if (page === 'vendorAssignments') loadVendorAssignments();
     if (page === 'vendorPayments') loadVendorPayments();
+    if (page === 'payments') loadOrganizerPayments();
 }
 
 /* EVENT AND DASHBOARD ACTIONS */
@@ -1983,6 +1984,81 @@ async function declineVendorAssignment(assignmentId) {
     } catch (error) {
         console.error('Decline assignment error:', error);
         toast(error.message || 'Could not decline this request.');
+    }
+}
+
+// ORGANIZER: LOAD OWN EVENT PAYMENTS
+async function loadOrganizerPayments() {
+    const container = document.getElementById('organizerVendorPaymentsContainer');
+
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/assignments/payments/organizer', {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not load payments.');
+        }
+
+        const payments = data.payments || [];
+
+        if (payments.length === 0) {
+            container.innerHTML = `
+                <p class="muted">No vendor payments found yet.
+                Payments will appear here when vendors confirm assignments.</p>
+            `;
+            return;
+        }
+
+        const money = amount =>
+            '৳' + Number(amount || 0).toLocaleString('en-BD');
+
+        const rows = payments.map(payment => `
+            <tr>
+                <td>${payment.event_title || '—'}</td>
+                <td>${payment.vendor_name || '—'}</td>
+                <td>${payment.service_name || '—'}</td>
+                <td>${money(payment.amount)}</td>
+                <td>${badge(
+                    payment.status.charAt(0).toUpperCase() +
+                    payment.status.slice(1)
+                )}</td>
+                <td>${payment.paid_at
+                    ? new Date(payment.paid_at).toLocaleDateString()
+                    : '—'}</td>
+            </tr>
+        `).join('');
+
+        container.innerHTML = `
+            <div style="overflow-x:auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Event</th>
+                            <th>Vendor</th>
+                            <th>Service</th>
+                            <th>Amount</th>
+                            <th>Status</th>
+                            <th>Paid date</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        `;
+
+    } catch (error) {
+        console.error('Organizer payments error:', error);
+
+        container.innerHTML = `
+            <p class="muted">
+                Could not load vendor payments: ${error.message}
+            </p>
+        `;
     }
 }
 
