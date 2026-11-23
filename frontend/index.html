@@ -1073,20 +1073,30 @@ function render() {
                 </div>
             </div>`;
     }
+if (page === 'payments') {
+    html = head('FINANCE','Payments & budget','Track revenue and event expenses.',
+        btn('+ Add expense','addExpense()','primary'));
 
-    if (page === 'payments') {
-        html = head('FINANCE','Payments & budget','Track revenue and event expenses.',
-            btn('+ Add expense','addExpense()','primary'));
-        html += `<div class="grid stats">
-            ${stat('Ticket revenue','৳6,180','Successful payments')}
-            ${stat('Total budget','৳8,000','Planned budget')}
-            ${stat('Spent','৳5,100','64% of budget')}
-            ${stat('Remaining','৳2,900','36% available')}
+    html += `<div class="grid stats">
+        ${stat('Ticket revenue','৳6,180','Successful payments')}
+        ${stat('Total budget','৳8,000','Planned budget')}
+        ${stat('Spent','৳5,100','64% of budget')}
+        ${stat('Remaining','৳2,900','36% available')}
+    </div>
+
+    <div class="card">
+        <div class="cardhead"><h3>Vendor payments</h3></div>
+        <div id="organizerVendorPaymentsContainer">
+            <p class="muted">Loading vendor payments...</p>
         </div>
-        <div class="card">${table(['Expense','Amount','Status'],
-            state.expenses.map(v=>[v[0],v[1],badge(v[2])]))}</div>`;
-    }
+    </div>
 
+    <div class="card">
+        <div class="cardhead"><h3>Other event expenses</h3></div>
+        ${table(['Expense','Amount','Status'],
+            state.expenses.map(v=>[v[0],v[1],badge(v[2])]))}
+    </div>`;
+}
     if (page === 'messages') {
         html = head('COMMUNICATION','Announcements','Send updates to participants.');
         html += `<div class="card">
