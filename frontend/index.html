@@ -1074,7 +1074,7 @@ function render() {
             </div>`;
     }
 if (page === 'payments') {
-    html = head('FINANCE','Payments & budget','Track revenue and event expenses.',
+    html = head('FINANCE','Payments & budget','Track your event budget and expenses.',
         btn('+ Add expense','addExpense()','primary'));
 
     html += `
@@ -1088,7 +1088,6 @@ if (page === 'payments') {
         </div>
 
         <div class="grid stats">
-            <div id="financeRevenue">${stat('Ticket revenue','—','Successful payments')}</div>
             <div id="financeBudget">${stat('Total budget','—','Planned event budgets')}</div>
             <div id="financeSpent">${stat('Total expenses','—','Venue, vendors and other costs')}</div>
             <div id="financeRemaining">${stat('Remaining budget','—','Budget minus expenses')}</div>
@@ -1279,6 +1278,10 @@ try {
                     <input name="registration_fee" type="number" min="0" step="0.01" value="${event?.registration_fee ?? 0}" required>
                 </div>
                 <div class="field">
+                    <label>Event budget (BDT)</label>
+                    <input name="budget" type="number" min="0" step="0.01" value="${event?.budget ?? 0}" required>
+                </div>
+                <div class="field">
                     <label>Start time</label>
                     <input name="start_time" type="time" value="${escapeHTML(event?.start_time || '')}">
                 </div>
@@ -1319,7 +1322,8 @@ async function saveEvent(e) {
         start_time: formData.get('start_time'),
         end_time: formData.get('end_time'),
         registration_fee: formData.get('registration_fee'),
-        capacity: formData.get('capacity')
+        capacity: formData.get('capacity'),
+        budget: formData.get('budget')
     };
 
     if (payload.start_time && payload.end_time && payload.end_time <= payload.start_time) {
@@ -2026,11 +2030,6 @@ async function loadOrganizerPayments() {
         }
 
         const payments = data.payments || [];
-        const filteredPayments = selectedFinanceEventId
-            ? payments.filter(payment =>
-                String(payment.event_id) === String(selectedFinanceEventId)
-            )
-            : payments;
 
         if (filteredPayments.length === 0) {
             container.innerHTML = `
@@ -2122,10 +2121,6 @@ async function loadOrganizerFinancialSummary() {
 
         const totalBudget = Number(data.total_budget || 0);
 
-        const totalRevenue = events.reduce(
-            (sum, event) => sum + Number(event.ticket_revenue || 0), 0
-        );
-
         const totalExpenses = events.reduce(
             (sum, event) =>
                 sum +
@@ -2136,9 +2131,6 @@ async function loadOrganizerFinancialSummary() {
         );
 
         const remaining = totalBudget - totalExpenses;
-
-        document.getElementById('financeRevenue').innerHTML =
-            stat('Ticket revenue', money(totalRevenue), 'Successful payments');
 
         document.getElementById('financeBudget').innerHTML =
             stat('Total budget', money(totalBudget), 'Planned event budgets');
@@ -2180,7 +2172,6 @@ async function loadOrganizerFinancialSummary() {
                     <td>${money(vendorCost)}</td>
                     <td>${money(otherCost)}</td>
                     <td>${money(eventExpenses)}</td>
-                    <td>${money(event.ticket_revenue)}</td>
                     <td>${money(eventRemaining)}</td>
                 </tr>
             `;
@@ -2197,15 +2188,13 @@ async function loadOrganizerFinancialSummary() {
                             <th>Vendors</th>
                             <th>Other expenses</th>
                             <th>Total expenses</th>
-                            <th>Ticket revenue</th>
-                            <th>Remaining</th>
+                            <th>Remaining budget</th>
                         </tr>
                     </thead>
                     <tbody>${rows}</tbody>
                 </table>
             </div>
         `;
-        filterEventFinances(eventSelect ? eventSelect.value : '');
 
     } catch (error) {
         console.error('Financial summary error:', error);
@@ -2234,10 +2223,6 @@ function filterEventFinances(eventId) {
         (sum, event) => sum + Number(event.budget || 0), 0
     );
 
-    const totalRevenue = selectedEvents.reduce(
-        (sum, event) => sum + Number(event.ticket_revenue || 0), 0
-    );
-
     const totalExpenses = selectedEvents.reduce(
         (sum, event) =>
             sum +
@@ -2246,9 +2231,6 @@ function filterEventFinances(eventId) {
             Number(event.other_expenses || 0),
         0
     );
-
-    document.getElementById('financeRevenue').innerHTML =
-        stat('Ticket revenue', money(totalRevenue), 'Successful payments');
 
     document.getElementById('financeBudget').innerHTML =
         stat('Total budget', money(totalBudget), 'Planned event budgets');
@@ -2263,7 +2245,11 @@ function filterEventFinances(eventId) {
 
     if (!selectedEvents.length) {
         container.innerHTML = '<p class="muted">No financial records found for this event.</p>';
-    } else {
+        loadOrganizerPayments();
+        loadOtherExpenses();
+        return;
+    }
+
     const rows = selectedEvents.map(event => {
         const venueCost = Number(event.venue_cost || 0);
         const vendorCost = Number(event.vendor_costs || 0);
@@ -2279,7 +2265,6 @@ function filterEventFinances(eventId) {
                 <td>${money(vendorCost)}</td>
                 <td>${money(otherCost)}</td>
                 <td>${money(eventExpenses)}</td>
-                <td>${money(event.ticket_revenue)}</td>
                 <td>${money(eventBudget - eventExpenses)}</td>
             </tr>
         `;
@@ -2296,16 +2281,13 @@ function filterEventFinances(eventId) {
                         <th>Vendors</th>
                         <th>Other expenses</th>
                         <th>Total expenses</th>
-                        <th>Ticket revenue</th>
-                        <th>Remaining</th>
+                        <th>Remaining budget</th>
                     </tr>
                 </thead>
                 <tbody>${rows}</tbody>
             </table>
         </div>
     `;
-    }
-
     loadOrganizerPayments();
     loadOtherExpenses();
 }
