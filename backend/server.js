@@ -50,12 +50,14 @@ const eventRoutes = require('./routes/events');
 const venueRoutes = require('./routes/venues');
 const vendorRoutes = require('./routes/vendors');
 const assignmentRoutes = require('./routes/assignments');
+const expenseRoutes = require('./routes/expenses');
 app.use('/api/auth', authRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/events', eventRoutes);
 app.use('/api/venues', venueRoutes);
 app.use('/api/vendors', vendorRoutes);
 app.use('/api/assignments', assignmentRoutes);
+app.use('/api/expenses', expenseRoutes);
 // Serve the frontend
 app.use(express.static(path.join(__dirname, '../frontend')));
 // Check whether the API is running

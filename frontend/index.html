@@ -1077,25 +1077,44 @@ if (page === 'payments') {
     html = head('FINANCE','Payments & budget','Track revenue and event expenses.',
         btn('+ Add expense','addExpense()','primary'));
 
-    html += `<div class="grid stats">
-        ${stat('Ticket revenue','৳6,180','Successful payments')}
-        ${stat('Total budget','৳8,000','Planned budget')}
-        ${stat('Spent','৳5,100','64% of budget')}
-        ${stat('Remaining','৳2,900','36% available')}
-    </div>
-
-    <div class="card">
-        <div class="cardhead"><h3>Vendor payments</h3></div>
-        <div id="organizerVendorPaymentsContainer">
-            <p class="muted">Loading vendor payments...</p>
+    html += `
+        <div class="card" style="margin-bottom:18px">
+            <div class="field">
+                <label for="financeEventSelect">Select event</label>
+                <select id="financeEventSelect" onchange="filterEventFinances(this.value)">
+                    <option value="">Loading your events...</option>
+                </select>
+            </div>
         </div>
-    </div>
 
-    <div class="card">
-        <div class="cardhead"><h3>Other event expenses</h3></div>
-        ${table(['Expense','Amount','Status'],
-            state.expenses.map(v=>[v[0],v[1],badge(v[2])]))}
-    </div>`;
+        <div class="grid stats">
+            <div id="financeRevenue">${stat('Ticket revenue','—','Successful payments')}</div>
+            <div id="financeBudget">${stat('Total budget','—','Planned event budgets')}</div>
+            <div id="financeSpent">${stat('Total expenses','—','Venue, vendors and other costs')}</div>
+            <div id="financeRemaining">${stat('Remaining budget','—','Budget minus expenses')}</div>
+        </div>
+
+        <div class="card">
+            <div class="cardhead"><h3>Event budgets & expenses</h3></div>
+            <div id="financeEventsContainer">
+                <p class="muted">Loading financial information...</p>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+            <div class="cardhead"><h3>Vendor payments</h3></div>
+            <div id="organizerVendorPaymentsContainer">
+                <p class="muted">Loading vendor payments...</p>
+            </div>
+        </div>
+
+        <div class="card" style="margin-top:18px">
+            <div class="cardhead"><h3>Other event expenses</h3></div>
+            <div id="otherExpensesContainer">
+                <p class="muted">Loading expenses...</p>
+            </div>
+        </div>
+    `;
 }
     if (page === 'messages') {
         html = head('COMMUNICATION','Announcements','Send updates to participants.');
@@ -1166,6 +1185,8 @@ if (page === 'payments') {
     if (page === 'vendorAssignments') loadVendorAssignments();
     if (page === 'vendorPayments') loadVendorPayments();
     if (page === 'payments') loadOrganizerPayments();
+    if (page === 'payments') loadOrganizerFinancialSummary();
+    if (page === 'payments') loadOtherExpenses();
 }
 
 /* EVENT AND DASHBOARD ACTIONS */
@@ -2005,8 +2026,13 @@ async function loadOrganizerPayments() {
         }
 
         const payments = data.payments || [];
+        const filteredPayments = selectedFinanceEventId
+            ? payments.filter(payment =>
+                String(payment.event_id) === String(selectedFinanceEventId)
+            )
+            : payments;
 
-        if (payments.length === 0) {
+        if (filteredPayments.length === 0) {
             container.innerHTML = `
                 <p class="muted">No vendor payments found yet.
                 Payments will appear here when vendors confirm assignments.</p>
@@ -2017,7 +2043,7 @@ async function loadOrganizerPayments() {
         const money = amount =>
             '৳' + Number(amount || 0).toLocaleString('en-BD');
 
-        const rows = payments.map(payment => `
+        const rows = filteredPayments.map(payment => `
             <tr>
                 <td>${payment.event_title || '—'}</td>
                 <td>${payment.vendor_name || '—'}</td>
@@ -2061,7 +2087,287 @@ async function loadOrganizerPayments() {
         `;
     }
 }
+let organizerFinancialEvents = [];
+let selectedFinanceEventId = '';
+// ORGANIZER: LOAD FINANCIAL SUMMARY
+async function loadOrganizerFinancialSummary() {
+    try {
+        const response = await fetch('/api/expenses/summary', {
+            credentials: 'include'
+        });
 
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not load financial summary.');
+        }
+
+        const events = data.events || [];
+        organizerFinancialEvents = events;
+        const eventSelect = document.getElementById('financeEventSelect');
+
+        if (eventSelect) {
+            eventSelect.innerHTML = `
+                <option value="">All events</option>
+                ${events.map(event => `
+                    <option value="${event.event_id}">
+                        ${escapeHTML(event.event_title)}
+                    </option>
+                `).join('')}
+            `;
+        }
+
+        const money = amount =>
+            '৳' + Number(amount || 0).toLocaleString('en-BD');
+
+        const totalBudget = Number(data.total_budget || 0);
+
+        const totalRevenue = events.reduce(
+            (sum, event) => sum + Number(event.ticket_revenue || 0), 0
+        );
+
+        const totalExpenses = events.reduce(
+            (sum, event) =>
+                sum +
+                Number(event.venue_cost || 0) +
+                Number(event.vendor_costs || 0) +
+                Number(event.other_expenses || 0),
+            0
+        );
+
+        const remaining = totalBudget - totalExpenses;
+
+        document.getElementById('financeRevenue').innerHTML =
+            stat('Ticket revenue', money(totalRevenue), 'Successful payments');
+
+        document.getElementById('financeBudget').innerHTML =
+            stat('Total budget', money(totalBudget), 'Planned event budgets');
+
+        document.getElementById('financeSpent').innerHTML =
+            stat('Total expenses', money(totalExpenses), 'Venue, vendors and other costs');
+
+        document.getElementById('financeRemaining').innerHTML =
+            stat('Remaining budget', money(remaining), 'Budget minus expenses');
+
+        const container = document.getElementById('financeEventsContainer');
+
+        if (!container) return;
+
+        if (events.length === 0) {
+            container.innerHTML = '<p class="muted">No event financial records found yet.</p>';
+            return;
+        }
+
+        const rows = events.map(event => {
+            const venueCost = Number(event.venue_cost || 0);
+            const vendorCost = Number(event.vendor_costs || 0);
+            const otherCost = Number(event.other_expenses || 0);
+            const eventBudget = Number(event.budget || 0);
+            const eventExpenses = venueCost + vendorCost + otherCost;
+            const eventRemaining = eventBudget - eventExpenses;
+
+            return `
+                <tr>
+                    <td>
+                        <strong>${escapeHTML(event.event_title || 'Untitled event')}</strong>
+                        <br>
+                        <span class="muted">${event.event_date
+                            ? new Date(event.event_date).toLocaleDateString()
+                            : 'Date not set'}</span>
+                    </td>
+                    <td>${money(eventBudget)}</td>
+                    <td>${money(venueCost)}</td>
+                    <td>${money(vendorCost)}</td>
+                    <td>${money(otherCost)}</td>
+                    <td>${money(eventExpenses)}</td>
+                    <td>${money(event.ticket_revenue)}</td>
+                    <td>${money(eventRemaining)}</td>
+                </tr>
+            `;
+        }).join('');
+
+        container.innerHTML = `
+            <div style="overflow-x:auto">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Event</th>
+                            <th>Budget</th>
+                            <th>Venue</th>
+                            <th>Vendors</th>
+                            <th>Other expenses</th>
+                            <th>Total expenses</th>
+                            <th>Ticket revenue</th>
+                            <th>Remaining</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rows}</tbody>
+                </table>
+            </div>
+        `;
+        filterEventFinances(eventSelect ? eventSelect.value : '');
+
+    } catch (error) {
+        console.error('Financial summary error:', error);
+
+        const container = document.getElementById('financeEventsContainer');
+
+        if (container) {
+            container.innerHTML = `
+                <p class="muted">Could not load financial summary: ${escapeHTML(error.message)}</p>
+            `;
+        }
+    }
+}
+function filterEventFinances(eventId) {
+    selectedFinanceEventId = eventId;
+    const selectedEvents = eventId
+        ? organizerFinancialEvents.filter(
+            event => String(event.event_id) === String(eventId)
+        )
+        : organizerFinancialEvents;
+
+    const money = amount =>
+        '৳' + Number(amount || 0).toLocaleString('en-BD');
+
+    const totalBudget = selectedEvents.reduce(
+        (sum, event) => sum + Number(event.budget || 0), 0
+    );
+
+    const totalRevenue = selectedEvents.reduce(
+        (sum, event) => sum + Number(event.ticket_revenue || 0), 0
+    );
+
+    const totalExpenses = selectedEvents.reduce(
+        (sum, event) =>
+            sum +
+            Number(event.venue_cost || 0) +
+            Number(event.vendor_costs || 0) +
+            Number(event.other_expenses || 0),
+        0
+    );
+
+    document.getElementById('financeRevenue').innerHTML =
+        stat('Ticket revenue', money(totalRevenue), 'Successful payments');
+
+    document.getElementById('financeBudget').innerHTML =
+        stat('Total budget', money(totalBudget), 'Planned event budgets');
+
+    document.getElementById('financeSpent').innerHTML =
+        stat('Total expenses', money(totalExpenses), 'Venue, vendors and other costs');
+
+    document.getElementById('financeRemaining').innerHTML =
+        stat('Remaining budget', money(totalBudget - totalExpenses), 'Budget minus expenses');
+
+    const container = document.getElementById('financeEventsContainer');
+
+    if (!selectedEvents.length) {
+        container.innerHTML = '<p class="muted">No financial records found for this event.</p>';
+    } else {
+    const rows = selectedEvents.map(event => {
+        const venueCost = Number(event.venue_cost || 0);
+        const vendorCost = Number(event.vendor_costs || 0);
+        const otherCost = Number(event.other_expenses || 0);
+        const eventBudget = Number(event.budget || 0);
+        const eventExpenses = venueCost + vendorCost + otherCost;
+
+        return `
+            <tr>
+                <td><strong>${escapeHTML(event.event_title || 'Untitled event')}</strong></td>
+                <td>${money(eventBudget)}</td>
+                <td>${money(venueCost)}</td>
+                <td>${money(vendorCost)}</td>
+                <td>${money(otherCost)}</td>
+                <td>${money(eventExpenses)}</td>
+                <td>${money(event.ticket_revenue)}</td>
+                <td>${money(eventBudget - eventExpenses)}</td>
+            </tr>
+        `;
+    }).join('');
+
+    container.innerHTML = `
+        <div style="overflow-x:auto">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Event</th>
+                        <th>Budget</th>
+                        <th>Venue</th>
+                        <th>Vendors</th>
+                        <th>Other expenses</th>
+                        <th>Total expenses</th>
+                        <th>Ticket revenue</th>
+                        <th>Remaining</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>
+    `;
+    }
+
+    loadOrganizerPayments();
+    loadOtherExpenses();
+}
+
+async function loadOtherExpenses() {
+    const container = document.getElementById('otherExpensesContainer');
+
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/expenses', {
+            credentials: 'same-origin'
+        });
+
+        const expenses = await response.json();
+
+        if (!response.ok) {
+            throw new Error(expenses.message || 'Could not load expenses.');
+        }
+        const filteredExpenses = selectedFinanceEventId
+            ? expenses.filter(expense =>
+                String(expense.event_id) === String(selectedFinanceEventId)
+            )
+            : expenses;
+
+        if (!filteredExpenses.length) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    No additional expenses recorded yet.
+                </div>
+            `;
+            return;
+        }
+
+        const money = amount =>
+            '৳' + Number(amount || 0).toLocaleString('en-BD');
+
+        container.innerHTML = filteredExpenses.map(expense => `
+            <div class="expense-row">
+                <div>
+                    <strong>${escapeHTML(expense.expense_name)}</strong>
+                    <div class="muted">
+                        ${escapeHTML(expense.event_title)}
+                        · ${escapeHTML(expense.category || 'Other')}
+                    </div>
+                </div>
+                <div>
+                    <strong>${money(expense.amount)}</strong>
+                    <div>${badge(expense.payment_status)}</div>
+                </div>
+            </div>
+        `).join('');
+
+    } catch (error) {
+        console.error('Load expenses error:', error);
+        container.innerHTML = `
+            <div class="empty-state">
+                Could not load additional expenses.
+            </div>
+        `;
+    }
+}
 // VENDOR: LOAD OWN PAYMENTS
 async function loadVendorPayments() {
     const container = document.getElementById('vendorPaymentsContainer');
@@ -2327,26 +2633,128 @@ async function deleteVendorService(serviceId) {
     }
 }
 
-function addExpense() {
-    openModal('Add expense',`
-        <form onsubmit="saveExpense(event)">
-            <div class="field"><label>Expense name</label><input name="name" required></div>
-            <div class="field"><label>Amount (BDT)</label><input name="amount" type="number" min="1" required></div>
-            <div class="field"><label>Status</label>
-                <select name="status"><option>Pending</option><option>Confirmed</option><option>Booked</option></select>
-            </div>
-            <button class="btn primary">Save expense</button>
-        </form>
-    `);
-}
+async function addExpense() {
+    try {
+        const response = await fetch('/api/events/mine', {
+            credentials: 'same-origin'
+        });
 
-function saveExpense(e) {
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not load your events.');
+        }
+
+        const events = data.events || [];
+
+        if (!events.length) {
+            toast('Create an event before adding an expense.');
+            return;
+        }
+
+        const eventOptions = events.map(event => `
+            <option value="${Number(event.event_id)}">
+                ${escapeHTML(event.title)}
+            </option>
+        `).join('');
+
+        openModal('Add expense', `
+            <form onsubmit="saveExpense(event)">
+                <div class="field">
+                    <label>Event</label>
+                    <select name="event_id" required>
+                        ${eventOptions}
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Expense name</label>
+                    <input name="name" required>
+                </div>
+
+                <div class="field">
+                    <label>Category</label>
+                    <select name="category">
+                        <option value="Other">Other</option>
+                        <option value="Decoration">Decoration</option>
+                        <option value="Food">Food & catering</option>
+                        <option value="Transport">Transport</option>
+                        <option value="Equipment">Equipment</option>
+                        <option value="Marketing">Marketing</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Amount (BDT)</label>
+                    <input name="amount" type="number" min="1" step="0.01" required>
+                </div>
+
+                <div class="field">
+                    <label>Expense date</label>
+                    <input name="expense_date" type="date">
+                </div>
+
+                <div class="field">
+                    <label>Payment status</label>
+                    <select name="payment_status">
+                        <option value="pending">Pending</option>
+                        <option value="paid">Paid</option>
+                    </select>
+                </div>
+
+                <div class="field">
+                    <label>Notes (optional)</label>
+                    <textarea name="notes"></textarea>
+                </div>
+
+                <button class="btn primary">Save expense</button>
+            </form>
+        `);
+
+    } catch (error) {
+        console.error('Add expense error:', error);
+        toast(error.message || 'Could not open the expense form.');
+    }
+}
+async function saveExpense(e) {
     e.preventDefault();
+
     const f = new FormData(e.target);
-    state.expenses.push([f.get('name'),'৳'+f.get('amount'),f.get('status')]);
-    closeModal();
-    go('payments');
-    toast('Expense recorded.');
+
+    const expense = {
+        event_id: Number(f.get('event_id')),
+        expense_name: f.get('name').trim(),
+        category: f.get('category'),
+        amount: Number(f.get('amount')),
+        expense_date: f.get('expense_date') || null,
+        payment_status: f.get('payment_status'),
+        notes: f.get('notes').trim() || null
+    };
+
+    try {
+        const response = await fetch('/api/expenses', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(expense)
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not save expense.');
+        }
+
+        closeModal();
+        toast(data.message || 'Expense recorded.');
+        go('payments');
+
+    } catch (error) {
+        console.error('Save expense error:', error);
+        toast(error.message || 'Could not save expense.');
+    }
 }
 
 function sendMessage() {

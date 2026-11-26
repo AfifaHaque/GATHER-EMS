@@ -22,6 +22,7 @@ router.post(
                 start_time,
                 end_time,
                 registration_fee,
+                budget,
                 capacity
             } = req.body;
 
@@ -33,6 +34,14 @@ router.post(
             }
 
             const fee = Number(registration_fee ?? 0);
+            const eventBudget = Number(budget ?? 0);
+
+            if (!Number.isFinite(eventBudget) || eventBudget < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Budget must be zero or greater.'
+                });
+            }           
             const eventCapacity =
                 capacity === '' || capacity === null || capacity === undefined
                     ? null
@@ -59,8 +68,8 @@ router.post(
                 `INSERT INTO events (
                     organizer_id, title, description, category, venue,
                     event_date, start_time, end_time,
-                    registration_fee, capacity, status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
+                    registration_fee, budget, capacity, status
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'draft')`,
                 [
                     req.session.user.user_id,
                     title.trim(),
@@ -71,6 +80,7 @@ router.post(
                     start_time || null,
                     end_time || null,
                     fee,
+                    eventBudget,
                     eventCapacity
                 ]
             );
@@ -103,8 +113,8 @@ router.get(
                 `SELECT
                     event_id, title, description, category, venue,
                     event_date, start_time, end_time,
-                    registration_fee, capacity, status, created_at
-                 FROM events
+                    registration_fee, budget, capacity, status, created_at
+                FROM events
                  WHERE organizer_id = ?
                  ORDER BY created_at DESC`,
                 [req.session.user.user_id]
@@ -152,6 +162,7 @@ router.put(
                 start_time,
                 end_time,
                 registration_fee,
+                budget,
                 capacity
             } = req.body;
 
@@ -163,6 +174,14 @@ router.put(
             }
 
             const fee = Number(registration_fee ?? 0);
+            const eventBudget = Number(budget ?? 0);
+
+            if (!Number.isFinite(eventBudget) || eventBudget < 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Budget must be zero or greater.'
+                });
+            }
             const eventCapacity =
                 capacity === '' || capacity === null || capacity === undefined
                     ? null
@@ -241,6 +260,7 @@ router.put(
                     start_time = ?,
                     end_time = ?,
                     registration_fee = ?,
+                    budget = ?,
                     capacity = ?
                  WHERE event_id = ?
                    AND organizer_id = ?`,
@@ -253,6 +273,7 @@ router.put(
                     start_time || null,
                     end_time || null,
                     fee,
+                    eventBudget,
                     eventCapacity,
                     eventId,
                     req.session.user.user_id
