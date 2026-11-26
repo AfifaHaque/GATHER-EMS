@@ -1017,10 +1017,18 @@ function render() {
         html = head('VENDOR WORKSPACE','Welcome to Gather','Manage your business profile, services, event assignments and payments.');
         html += `
             <div class="grid stats">
-                ${stat('Requested assignments','—','Waiting for your response')}
-                ${stat('Confirmed assignments','—','Services booked by organizers')}
-                ${stat('Pending payments','—','Awaiting payment')}
-                ${stat('Paid payments','—','Payments marked as paid')}
+                <div id="vendorRequestedStat">
+                    ${stat('Requested assignments','—','Waiting for your response')}
+                </div>
+                <div id="vendorConfirmedStat">
+                    ${stat('Confirmed assignments','—','Services booked by organizers')}
+                </div>
+                <div id="vendorPendingStat">
+                    ${stat('Pending payments','—','Awaiting payment')}
+                </div>
+                <div id="vendorPaidStat">
+                    ${stat('Paid payments','—','Payments marked as paid')}
+                </div>
             </div>
             <div class="grid three">
                 <div class="card">
@@ -1183,6 +1191,7 @@ if (page === 'payments') {
     if (page === 'vendorServices') loadMyVendorServices(document.getElementById('vendorServicesContainer'));
     if (page === 'vendorAssignments') loadVendorAssignments();
     if (page === 'vendorPayments') loadVendorPayments();
+    if (page === 'vendorDashboard') loadVendorDashboard();
     if (page === 'payments') loadOrganizerPayments();
     if (page === 'payments') loadOrganizerFinancialSummary();
     if (page === 'payments') loadOtherExpenses();
@@ -2350,6 +2359,56 @@ async function loadOtherExpenses() {
         `;
     }
 }
+
+// VENDOR: LOAD DASHBOARD STATISTICS
+async function loadVendorDashboard() {
+    try {
+        const [assignmentResponse, paymentResponse] = await Promise.all([
+            fetch('/api/assignments/vendor', {
+                credentials: 'same-origin'
+            }),
+            fetch('/api/assignments/payments/vendor', {
+                credentials: 'same-origin'
+            })
+        ]);
+
+        const assignmentData = await assignmentResponse.json();
+        const paymentData = await paymentResponse.json();
+
+        if (!assignmentResponse.ok || !assignmentData.success) {
+            throw new Error(assignmentData.message || 'Could not load assignments.');
+        }
+
+        if (!paymentResponse.ok || !paymentData.success) {
+            throw new Error(paymentData.message || 'Could not load payments.');
+        }
+
+        const assignments = assignmentData.assignments || [];
+        const payments = paymentData.payments || [];
+
+        const requested = assignments.filter(a => a.status === 'requested').length;
+        const confirmed = assignments.filter(a => a.status === 'confirmed').length;
+        const pending = payments.filter(p => p.status === 'pending').length;
+        const paid = payments.filter(p => p.status === 'paid').length;
+
+        document.getElementById('vendorRequestedStat').innerHTML =
+            stat('Requested assignments', requested, 'Waiting for your response');
+
+        document.getElementById('vendorConfirmedStat').innerHTML =
+            stat('Confirmed assignments', confirmed, 'Services booked by organizers');
+
+        document.getElementById('vendorPendingStat').innerHTML =
+            stat('Pending payments', pending, 'Awaiting payment');
+
+        document.getElementById('vendorPaidStat').innerHTML =
+            stat('Paid payments', paid, 'Payments marked as paid');
+
+    } catch (error) {
+        console.error('Vendor dashboard error:', error);
+        toast(error.message || 'Could not load dashboard statistics.');
+    }
+}
+
 // VENDOR: LOAD OWN PAYMENTS
 async function loadVendorPayments() {
     const container = document.getElementById('vendorPaymentsContainer');
