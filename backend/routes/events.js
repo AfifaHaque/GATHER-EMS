@@ -504,6 +504,154 @@ router.get(
         }
     }
 );
+
+// POST: Register the logged-in participant for an event
+router.post(
+    '/:eventId/register',
+    requireLogin,
+    requireRole('participant'),
+    async (req, res) => {
+        let connection;
+
+        try {
+            const eventId = Number(req.params.eventId);
+            const participantId = req.session.user.user_id;
+
+            if (!Number.isInteger(eventId) || eventId <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Invalid event ID.'
+                });
+            }
+
+            connection = await db.getConnection();
+            await connection.beginTransaction();
+
+            // Lock the event while checking its availability
+            const [events] = await connection.execute(
+                `SELECT event_id, registration_fee, capacity
+                 FROM events
+                 WHERE event_id = ?
+                   AND status = 'published'
+                   AND event_date >= CURDATE()
+                 FOR UPDATE`,
+                [eventId]
+            );
+
+            if (events.length === 0) {
+                await connection.rollback();
+                return res.status(404).json({
+                    success: false,
+                    message: 'This event is unavailable for registration.'
+                });
+            }
+
+            const event = events[0];
+            const fee = Number(event.registration_fee);
+
+            // Check for an existing registration
+            const [existing] = await connection.execute(
+                `SELECT registration_id
+                 FROM event_registrations
+                 WHERE event_id = ?
+                   AND participant_id = ?`,
+                [eventId, participantId]
+            );
+
+            if (existing.length > 0) {
+                await connection.rollback();
+                return res.status(409).json({
+                    success: false,
+                    message: 'You have already registered for this event.'
+                });
+            }
+
+            // Check event capacity
+            if (event.capacity !== null) {
+                const [counts] = await connection.execute(
+                    `SELECT COUNT(*) AS registration_count
+                     FROM event_registrations
+                     WHERE event_id = ?
+                       AND registration_status IN ('confirmed', 'pending_payment')`,
+                    [eventId]
+                );
+
+                if (Number(counts[0].registration_count) >= Number(event.capacity)) {
+                    await connection.rollback();
+                    return res.status(400).json({
+                        success: false,
+                        message: 'Sorry, this event has reached its capacity.'
+                    });
+                }
+            }
+
+            // Free events are confirmed immediately.
+            // Paid events remain pending until payment succeeds.
+            const registrationStatus = fee === 0
+                ? 'confirmed'
+                : 'pending_payment';
+
+            const [registrationResult] = await connection.execute(
+                `INSERT INTO event_registrations
+                    (event_id, participant_id, registration_status)
+                 VALUES (?, ?, ?)`,
+                [eventId, participantId, registrationStatus]
+            );
+
+            let paymentId = null;
+
+            // Create a pending payment for paid events
+            if (fee > 0) {
+                const [paymentResult] = await connection.execute(
+                    `INSERT INTO payments
+                        (registration_id, amount, payment_method, payment_status)
+                     VALUES (?, ?, 'simulated', 'pending')`,
+                    [registrationResult.insertId, fee]
+                );
+
+                paymentId = paymentResult.insertId;
+            }
+
+            await connection.commit();
+
+            res.status(201).json({
+                success: true,
+                message: fee === 0
+                    ? 'You have successfully registered for this free event!'
+                    : 'Registration created. Payment is pending.',
+                registration_id: registrationResult.insertId,
+                registration_status: registrationStatus,
+                payment_id: paymentId
+            });
+
+        } catch (error) {
+            if (connection) {
+                await connection.rollback();
+            }
+
+            // Handle duplicate registration constraint
+            if (error.code === 'ER_DUP_ENTRY') {
+                return res.status(409).json({
+                    success: false,
+                    message: 'You have already registered for this event.'
+                });
+            }
+
+            console.error('Participant registration error:', error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Could not complete event registration.'
+            });
+
+        } finally {
+            if (connection) {
+                connection.release();
+            }
+        }
+    }
+);
+
 // PUT: Cancel a published event
 router.put(
     '/:eventId/cancel',
@@ -551,4 +699,149 @@ router.put(
         }
     }
 );
+
+// GET: Retrieve registrations belonging to the logged-in participant
+router.get(
+    '/my-registrations',
+    requireLogin,
+    requireRole('participant'),
+    async (req, res) => {
+        try {
+            const participantId = req.session.user.user_id;
+
+            const [registrations] = await db.execute(
+                `SELECT
+                    er.registration_id,
+                    er.registration_status,
+                    er.registered_at,
+                    p.payment_id,
+                    p.payment_status,
+                    e.event_id,
+                    e.title,
+                    e.description,
+                    e.category,
+                    e.venue,
+                    e.event_date,
+                    e.start_time,
+                    e.end_time,
+                    e.registration_fee
+                 FROM event_registrations er
+                 JOIN events e ON er.event_id = e.event_id
+                 LEFT JOIN payments p ON p.registration_id = er.registration_id
+                 WHERE er.participant_id = ?
+                 ORDER BY er.registered_at DESC`,
+                [participantId]
+            );
+
+            res.json({
+                success: true,
+                count: registrations.length,
+                registrations
+            });
+
+        } catch (error) {
+            console.error('Error retrieving participant registrations:', error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Could not retrieve your registrations.'
+            });
+        }
+    }
+);
+
+// GET: Retrieve registrations belonging to the logged-in participant
+router.get(
+    '/my-registrations',
+    requireLogin,
+    requireRole('participant'),
+    async (req, res) => {
+        try {
+            const participantId = req.session.user.user_id;
+
+            const [registrations] = await db.execute(
+                `SELECT
+                    er.registration_id,
+                    er.registration_status,
+                    er.registered_at,
+                    e.event_id,
+                    e.title,
+                    e.description,
+                    e.category,
+                    e.venue,
+                    e.event_date,
+                    e.start_time,
+                    e.end_time,
+                    e.registration_fee
+                 FROM event_registrations er
+                 JOIN events e ON er.event_id = e.event_id
+                 WHERE er.participant_id = ?
+                 ORDER BY er.registered_at DESC`,
+                [participantId]
+            );
+
+            res.json({
+                success: true,
+                count: registrations.length,
+                registrations
+            });
+
+        } catch (error) {
+            console.error('Error retrieving participant registrations:', error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Could not retrieve your registrations.'
+            });
+        }
+    }
+);
+
+// GET: Retrieve confirmed tickets for the logged-in participant
+router.get(
+    '/my-tickets',
+    requireLogin,
+    requireRole('participant'),
+    async (req, res) => {
+        try {
+            const participantId = req.session.user.user_id;
+
+            const [tickets] = await db.execute(
+                `SELECT
+                    er.registration_id,
+                    er.registered_at,
+                    e.event_id,
+                    e.title,
+                    e.description,
+                    e.category,
+                    e.venue,
+                    e.event_date,
+                    e.start_time,
+                    e.end_time,
+                    e.registration_fee
+                 FROM event_registrations er
+                 JOIN events e ON er.event_id = e.event_id
+                 WHERE er.participant_id = ?
+                   AND er.registration_status = 'confirmed'
+                 ORDER BY e.event_date ASC`,
+                [participantId]
+            );
+
+            res.json({
+                success: true,
+                count: tickets.length,
+                tickets
+            });
+
+        } catch (error) {
+            console.error('Error retrieving participant tickets:', error);
+
+            res.status(500).json({
+                success: false,
+                message: 'Could not retrieve your tickets.'
+            });
+        }
+    }
+);
+
 module.exports = router;

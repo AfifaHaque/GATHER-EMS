@@ -493,8 +493,15 @@ td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
             <button data-page="vendorAssignments"><span class="ico">▣</span>Assignments</button>
             <button data-page="vendorPayments"><span class="ico">৳</span>Payments</button>
 
+            <!-- Participant -->
+            <div class="navlabel">PARTICIPANT</div>
+            <button data-page="participantDashboard"><span class="ico">▦</span>Dashboard</button>
+            <button data-page="browseEvents"><span class="ico">⌕</span>Browse Events</button>
+            <button data-page="myRegistrations"><span class="ico">▣</span>My Registrations</button>
+            <button data-page="tickets"><span class="ico">▧</span>My Tickets</button>
+
+            <!-- Staff and administration -->
             <div class="navlabel">PERSONAL</div>
-            <button data-page="tickets"><span class="ico">▧</span>My tickets</button>
             <button data-page="checkin"><span class="ico">⌗</span>Event check-in</button>
             <button data-page="admin" id="adminNav"><span class="ico">⚙</span>Admin panel</button>
         </nav>
@@ -683,7 +690,10 @@ function configureNavigation() {
         vendorAssignments: ['vendor'],
         vendorPayments: ['vendor'],
 
-        tickets: ['participant', 'admin'],
+        participantDashboard: ['participant'],
+        browseEvents: ['participant'],
+        myRegistrations: ['participant'],
+        tickets: ['participant'],
         checkin: ['staff', 'admin'],
         admin: ['admin']
     };
@@ -742,7 +752,7 @@ function showDashboard() {
     } else if (roles.includes('staff')) {
         go('checkin');
     } else if (roles.includes('participant')) {
-        go('tickets');
+        go('participantDashboard');
     } else {
         toast('Your account does not have an assigned application role.');
         logout();
@@ -812,7 +822,10 @@ const pages = {
     vendorProfile:'My Profile',
     vendorServices:'My Services',
     vendorAssignments:'Assignments',
-    vendorPayments:'Payments'
+    vendorPayments:'Payments',
+    participantDashboard:'Participant Dashboard',
+    browseEvents:'Browse Events',
+    myRegistrations:'My Registrations'
 };
 
 function go(page) {
@@ -831,7 +844,10 @@ function go(page) {
         vendorServices:['vendor'],
         vendorAssignments:['vendor'],
         vendorPayments:['vendor'],
-        tickets:['participant','admin'],
+        participantDashboard:['participant'],
+        browseEvents:['participant'],
+        myRegistrations:['participant'],
+        tickets:['participant'],
         checkin:['staff','admin']
     };
 
@@ -1142,16 +1158,62 @@ if (page === 'payments') {
             ${stat('Budget used','64%','Current')}
         </div>`;
     }
+    if (page === 'participantDashboard') {
+        html = head(
+            'PARTICIPANT PORTAL',
+            'Welcome to Gather',
+            'Discover events, manage your registrations and keep track of your tickets.'
+        );
 
+        html += `
+            <div class="grid stats">
+                <div id="participantUpcomingStat">
+                    ${stat('Upcoming events','—','Available to explore')}
+                </div>
+                <div id="participantRegistrationsStat">
+                    ${stat('My registrations','—','Events you have joined')}
+                </div>
+                <div id="participantTicketsStat">
+                    ${stat('Confirmed tickets','—','Ready for event day')}
+                </div>
+                <div id="participantPaymentsStat">
+                    ${stat('Pending payments','—','Awaiting payment')}
+                </div>
+            </div>
+
+            <div class="grid two">
+                <div class="card">
+                    <div class="cardhead"><h3>Explore events</h3></div>
+                    <p class="muted">Discover upcoming events and find something to attend.</p>
+                    <button class="btn primary" onclick="go('browseEvents')">Browse events</button>
+                </div>
+
+                <div class="card">
+                    <div class="cardhead"><h3>My registrations</h3></div>
+                    <p class="muted">View your registrations, ticket status and event details.</p>
+                    <button class="btn primary" onclick="go('myRegistrations')">View registrations</button>
+                </div>
+            </div>
+        `;
+    }
+    if (page === 'browseEvents') {
+        html = head('DISCOVER','Browse Events','Explore published events and find something to attend.');
+        html += `<div id="participantEventsContainer"><div class="card"><p class="muted">Loading events...</p></div></div>`;
+    }
+
+    if (page === 'myRegistrations') {
+        html = head('YOUR ACTIVITY','My Registrations','Review the events you have registered for.');
+        html += `<div id="participantRegistrationsContainer"><div class="card"><p class="muted">Loading your registrations...</p></div></div>`;
+    }
     if (page === 'tickets') {
-        html = head('PARTICIPANT PORTAL','My tickets','Your event registrations and tickets.');
-        html += `<div class="card">
-            <h2>Tech Fest 2026</h2>
-            <p class="muted">15 October 2026 · Main Auditorium</p>
-            <span class="pill">Confirmed</span>
-            <h3>General admission</h3>
-            <p>Ticket ID: GT-2026-8F2A91</p>
-        </div>`;
+        html = head('YOUR TICKETS','My Tickets','Your confirmed event registrations and entry passes.');
+        html += `
+            <div id="participantTicketsContainer">
+                <div class="card">
+                    <p class="muted">Loading your tickets...</p>
+                </div>
+            </div>
+        `;
     }
 
     if (page === 'checkin') {
@@ -1195,6 +1257,10 @@ if (page === 'payments') {
     if (page === 'payments') loadOrganizerPayments();
     if (page === 'payments') loadOrganizerFinancialSummary();
     if (page === 'payments') loadOtherExpenses();
+    if (page === 'participantDashboard') loadParticipantDashboard();
+    if (page === 'browseEvents') loadPublishedEvents();
+    if (page === 'myRegistrations') loadMyRegistrations();
+    if (page === 'tickets') loadParticipantTickets();
 }
 
 /* EVENT AND DASHBOARD ACTIONS */
@@ -2406,6 +2472,463 @@ async function loadVendorDashboard() {
     } catch (error) {
         console.error('Vendor dashboard error:', error);
         toast(error.message || 'Could not load dashboard statistics.');
+    }
+}
+
+// PARTICIPANT: VIEW EVENT DETAILS
+
+async function viewPublishedEvent(eventId) {
+    try {
+        const response = await fetch(`/api/events/published/${eventId}`, {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not load event details.');
+        }
+
+        const event = data.event;
+        const fee = Number(event.registration_fee);
+
+        const details =
+            `${event.title}\n\n` +
+            `${event.description || 'No description available.'}\n\n` +
+            `Category: ${event.category || 'General'}\n` +
+            `Venue: ${event.venue || 'To be announced'}\n` +
+            `Date: ${String(event.event_date).split('T')[0]}\n` +
+            `Registration fee: ${fee === 0 ? 'Free' : '৳' + fee.toLocaleString('en-BD')}`;
+
+        if (!confirm(details + '\n\nWould you like to register for this event?')) {
+            return;
+        }
+
+        const registerResponse = await fetch(`/api/events/${eventId}/register`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: {
+                'Content-Type': 'application/json'
+            }
+        });
+
+        const registerData = await registerResponse.json();
+
+        if (!registerResponse.ok || !registerData.success) {
+            throw new Error(registerData.message || 'Registration failed.');
+        }
+
+        alert(registerData.message);
+
+        loadPublishedEvents();
+
+    } catch (error) {
+        console.error('Event registration error:', error);
+        alert(error.message || 'Could not complete registration.');
+    }
+}
+
+// PARTICIPANT: LOAD CONFIRMED TICKETS
+async function loadParticipantTickets() {
+    const container = document.getElementById('participantTicketsContainer');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/events/my-tickets', {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not load tickets.');
+        }
+
+        const tickets = data.tickets || [];
+
+        if (tickets.length === 0) {
+            container.innerHTML = `
+                <div class="card">
+                    <p class="muted">You don't have any confirmed tickets yet.</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = tickets.map(ticket => `
+            <div class="card" data-ticket-id="${Number(ticket.registration_id)}" style="margin-bottom:18px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <div>
+                        <span class="pill">CONFIRMED</span>
+                        <h2>${escapeHTML(ticket.title)}</h2>
+                        <p class="muted">${escapeHTML(ticket.category || 'General')}</p>
+                    </div>
+                    <div>
+                        <strong>Ticket #${Number(ticket.registration_id)}</strong>
+                    </div>
+                </div>
+
+                <hr>
+
+                <p><strong>Date:</strong> ${escapeHTML(String(ticket.event_date).split('T')[0])}</p>
+                <p><strong>Time:</strong> ${escapeHTML(ticket.start_time || 'To be announced')}</p>
+                <p><strong>Venue:</strong> ${escapeHTML(ticket.venue || 'To be announced')}</p>
+                <p><strong>Registration ID:</strong> ${Number(ticket.registration_id)}</p>
+                <p><strong>Fee:</strong> ${Number(ticket.registration_fee) === 0 ? 'Free' : '৳' + Number(ticket.registration_fee).toLocaleString('en-BD')}</p>
+
+                <button class="btn primary" onclick="printParticipantTicket(${Number(ticket.registration_id)})">
+                    Print Ticket
+                </button>
+            </div>
+        `).join('');
+
+    } catch (error) {
+        console.error('Participant tickets error:', error);
+
+        container.innerHTML = `
+            <div class="card">
+                <p class="muted">${escapeHTML(error.message || 'Could not load tickets.')}</p>
+                <button class="btn" onclick="loadParticipantTickets()">Try Again</button>
+            </div>
+        `;
+    }
+}
+function printParticipantTicket(registrationId) {
+    const ticket = document.querySelector(
+        `#participantTicketsContainer [data-ticket-id="${registrationId}"]`
+    );
+
+    if (!ticket) {
+        toast('Ticket could not be found.');
+        return;
+    }
+
+    const printWindow = window.open('', '_blank');
+
+    if (!printWindow) {
+        toast('Please allow pop-ups to print your ticket.');
+        return;
+    }
+
+    printWindow.document.write(`
+        <!DOCTYPE html>
+        <html>
+        <head>
+            <title>Gather Event Ticket</title>
+            <style>
+                body {
+                    font-family: Arial, sans-serif;
+                    padding: 40px;
+                    color: #122331;
+                }
+                .ticket {
+                    max-width: 600px;
+                    margin: auto;
+                    border: 2px solid #138879;
+                    border-radius: 14px;
+                    padding: 30px;
+                }
+                h1 { color: #138879; }
+                .status { color: #138879; font-weight: bold; }
+            </style>
+        </head>
+        <body>
+            ${ticket.innerHTML}
+        </body>
+        </html>
+    `);
+
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+}
+
+async function loadMyRegistrations() {
+    const container = document.getElementById('participantRegistrationsContainer');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/events/my-registrations', {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not load registrations.');
+        }
+
+        const registrations = data.registrations || [];
+
+        if (registrations.length === 0) {
+            container.innerHTML = `
+                <div class="card">
+                    <p class="muted">You haven't registered for any events yet.</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="grid three">
+                ${registrations.map(reg => {
+                    const isPaidEvent = Number(reg.registration_fee) > 0;
+                    let paymentAction = '';
+
+                    if (isPaidEvent && reg.payment_id) {
+                        if (reg.payment_status === 'successful') {
+                            paymentAction = `
+                                <span class="pill">PAID</span>
+                            `;
+                        } else if (
+                            reg.payment_status === 'pending' ||
+                            reg.payment_status === 'failed'
+                        ) {
+                            paymentAction = `
+                                <button class="btn primary"
+                                    onclick="openParticipantPayment(${Number(reg.payment_id)})">
+                                    ${reg.payment_status === 'failed' ? 'Try Again' : 'Pay Now'}
+                                </button>
+                            `;
+                        }
+                    }
+
+                    return `
+                        <div class="card">
+                            <h3>${escapeHTML(reg.title)}</h3>
+                            <p class="muted">${escapeHTML(reg.category || 'General')}</p>
+                            <p><strong>Date:</strong> ${escapeHTML(String(reg.event_date).split('T')[0])}</p>
+                            <p><strong>Venue:</strong> ${escapeHTML(reg.venue || 'To be announced')}</p>
+                            <p><strong>Fee:</strong> ${Number(reg.registration_fee) === 0 ? 'Free' : '৳' + Number(reg.registration_fee).toLocaleString('en-BD')}</p>
+                            <p><strong>Status:</strong> ${escapeHTML(reg.registration_status.replace('_', ' '))}</p>
+                            ${paymentAction ? `<div style="margin-top:14px;">${paymentAction}</div>` : ''}
+                        </div>
+                    `;
+                }).join('')}
+            </div>
+        `;
+
+    } catch (error) {
+        console.error('My registrations error:', error);
+        container.innerHTML = `
+            <div class="card">
+                <p class="muted">${escapeHTML(error.message || 'Could not load your registrations.')}</p>
+                <button class="btn" onclick="loadMyRegistrations()">Try Again</button>
+            </div>
+        `;
+    }
+}
+
+async function openParticipantPayment(paymentId) {
+    const container = document.getElementById('participantRegistrationsContainer');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/events/my-registrations', {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not load payment details.');
+        }
+
+        const registration = (data.registrations || []).find(
+            reg => Number(reg.payment_id) === Number(paymentId)
+        );
+
+        if (!registration) {
+            throw new Error('Payment details could not be found.');
+        }
+
+        if (registration.payment_status === 'successful') {
+            toast('This payment has already been completed.');
+            await loadMyRegistrations();
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="card" style="max-width:560px;margin:auto;">
+                <button class="btn" onclick="loadMyRegistrations()">← Back to Registrations</button>
+
+                <h2 style="margin-top:20px;">Complete Your Payment</h2>
+                <p class="muted">${escapeHTML(registration.title)}</p>
+
+                <div style="margin:20px 0;padding:18px;background:var(--surface2,#f3f5f6);border-radius:12px;">
+                    <p class="muted">Amount to pay</p>
+                    <h1>৳${Number(registration.registration_fee).toLocaleString('en-BD')}</h1>
+                </div>
+
+                <h3>Select Payment Method</h3>
+
+                <div style="display:grid;gap:10px;margin:16px 0;">
+                    <label class="card">
+                        <input type="radio" name="participantPaymentMethod" value="bkash" checked>
+                        bKash
+                    </label>
+
+                    <label class="card">
+                        <input type="radio" name="participantPaymentMethod" value="nagad">
+                        Nagad
+                    </label>
+
+                    <label class="card">
+                        <input type="radio" name="participantPaymentMethod" value="card">
+                        Card
+                    </label>
+                </div>
+
+                <h3>Simulated Transaction Result</h3>
+                <p class="muted">Choose the result to simulate. No real money will be transferred.</p>
+
+                <div style="display:grid;gap:10px;margin:16px 0;">
+                    <label>
+                        <input type="radio" name="participantPaymentOutcome" value="success" checked>
+                        Successful payment
+                    </label>
+
+                    <label>
+                        <input type="radio" name="participantPaymentOutcome" value="failure">
+                        Failed payment
+                    </label>
+                </div>
+
+                <button class="btn primary" id="completeParticipantPaymentBtn"
+                    onclick="completeParticipantPayment(${Number(paymentId)})">
+                    Complete Payment (Simulated)
+                </button>
+            </div>
+        `;
+
+    } catch (error) {
+        console.error('Open participant payment error:', error);
+        toast(error.message || 'Could not open payment.');
+    }
+}
+
+async function completeParticipantPayment(paymentId) {
+    const methodInput = document.querySelector(
+        'input[name="participantPaymentMethod"]:checked'
+    );
+
+    const outcomeInput = document.querySelector(
+        'input[name="participantPaymentOutcome"]:checked'
+    );
+
+    const button = document.getElementById('completeParticipantPaymentBtn');
+
+    if (!methodInput || !outcomeInput || !button) {
+        toast('Payment form could not be found.');
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = 'Processing...';
+
+    try {
+        const response = await fetch(`/api/payments/simulate/${paymentId}`, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            credentials: 'include',
+            body: JSON.stringify({
+                payment_method: methodInput.value,
+                outcome: outcomeInput.value
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Payment could not be processed.');
+        }
+
+        toast(data.message);
+
+        await loadMyRegistrations();
+
+    } catch (error) {
+        console.error('Participant payment error:', error);
+        toast(error.message || 'Payment failed.');
+
+        button.disabled = false;
+        button.textContent = 'Complete Payment (Simulated)';
+    }
+}
+
+// PARTICIPANT: LOAD PUBLISHED EVENTS
+async function loadPublishedEvents() {
+    const container = document.getElementById('participantEventsContainer');
+    if (!container) return;
+
+    try {
+        const response = await fetch('/api/events/published', {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || !data.success) {
+            throw new Error(data.message || 'Could not load events.');
+        }
+
+        const events = data.events || [];
+
+        if (events.length === 0) {
+            container.innerHTML = `
+                <div class="card">
+                    <p class="muted">There are currently no upcoming published events.</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="grid three">
+                ${events.map(event => `
+                    <div class="card eventcard">
+                        <div class="eventbody">
+                            <span class="pill">${escapeHTML(event.category || 'General')}</span>
+                            <h3>${escapeHTML(event.title)}</h3>
+                            <p class="muted">
+                                ${escapeHTML(String(event.event_date).split('T')[0])}
+                            </p>
+                            <p>${escapeHTML(event.venue || 'Venue to be announced')}</p>
+                            <p class="muted">
+                                Registration fee: ${Number(event.registration_fee) === 0
+                                    ? 'Free'
+                                    : '৳' + Number(event.registration_fee).toLocaleString('en-BD')}
+                            </p>
+                            <button class="btn primary"
+                                onclick="viewPublishedEvent(${Number(event.event_id)})">
+                                View Details
+                            </button>
+                        </div>
+                    </div>
+                `).join('')}
+            </div>
+        `;
+
+    } catch (error) {
+        console.error('Participant events error:', error);
+        container.innerHTML = `
+            <div class="card">
+                <p class="muted">${escapeHTML(error.message || 'Could not load events.')}</p>
+                <button class="btn" onclick="loadPublishedEvents()">Try Again</button>
+            </div>
+        `;
+    }
+}
+// PARTICIPANT: LOAD DASHBOARD STATISTICS
+async function loadParticipantDashboard() {
+    try {
+        // Statistics will be connected to the database here.
+        console.log('Participant dashboard loaded.');
+    } catch (error) {
+        console.error('Participant dashboard error:', error);
+        toast(error.message || 'Could not load participant dashboard.');
     }
 }
 
