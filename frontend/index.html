@@ -389,6 +389,81 @@ td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
     .formgrid { grid-template-columns:1fr; }
     .span2 { grid-column:auto; }
 }
+/* PARTICIPANT EVENT CALENDAR */
+.participant-calendar-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.participant-calendar-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.participant-calendar-day {
+    min-height: 105px;
+    padding: 9px;
+    border: 1px solid var(--line, #e5e7eb);
+    border-radius: 10px;
+    background: var(--surface, #fff);
+}
+
+.participant-calendar-day.today {
+    border: 2px solid var(--teal, #138879);
+}
+
+.participant-calendar-day.empty {
+    background: transparent;
+    border: none;
+}
+
+.participant-calendar-event {
+    display: block;
+    width: 100%;
+    margin-top: 6px;
+    padding: 6px;
+    border: none;
+    border-radius: 6px;
+    background: #e0f2ef;
+    color: #126b60;
+    text-align: left;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.participant-calendar-event.clash {
+    background: #fee2e2;
+    color: #b42318;
+}
+
+.participant-calendar-weekday {
+    padding: 8px 2px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted, #64748b);
+}
+
+@media (max-width: 650px) {
+    .participant-calendar-grid {
+        gap: 3px;
+    }
+
+    .participant-calendar-day {
+        min-height: 75px;
+        padding: 4px;
+        font-size: 12px;
+    }
+
+    .participant-calendar-event {
+        padding: 4px;
+        font-size: 10px;
+    }
+}
 </style>
 </head>
 
@@ -1194,6 +1269,15 @@ if (page === 'payments') {
                     <button class="btn primary" onclick="go('myRegistrations')">View registrations</button>
                 </div>
             </div>
+            <div class="card" style="margin-top:18px">
+                <div class="cardhead">
+                    <h3>My Event Calendar</h3>
+                    <p class="muted">Your registered events and schedule conflicts.</p>
+                </div>
+                <div id="participantCalendar">
+                    <p class="muted">Loading your calendar...</p>
+                </div>
+            </div>
         `;
     }
     if (page === 'browseEvents') {
@@ -1258,6 +1342,7 @@ if (page === 'payments') {
     if (page === 'payments') loadOrganizerFinancialSummary();
     if (page === 'payments') loadOtherExpenses();
     if (page === 'participantDashboard') loadParticipantDashboard();
+    if (page === 'participantDashboard') loadParticipantCalendar();
     if (page === 'browseEvents') loadPublishedEvents();
     if (page === 'myRegistrations') loadMyRegistrations();
     if (page === 'tickets') loadParticipantTickets();
@@ -2922,15 +3007,270 @@ async function loadPublishedEvents() {
     }
 }
 // PARTICIPANT: LOAD DASHBOARD STATISTICS
+
+// PARTICIPANT: LOAD DASHBOARD STATISTICS
 async function loadParticipantDashboard() {
     try {
-        // Statistics will be connected to the database here.
-        console.log('Participant dashboard loaded.');
+        const [eventsResponse, registrationsResponse, ticketsResponse] =
+            await Promise.all([
+                fetch('/api/events/published', {
+                    credentials: 'include'
+                }),
+                fetch('/api/events/my-registrations', {
+                    credentials: 'include'
+                }),
+                fetch('/api/events/my-tickets', {
+                    credentials: 'include'
+                })
+            ]);
+
+        if (!eventsResponse.ok ||
+            !registrationsResponse.ok ||
+            !ticketsResponse.ok) {
+            throw new Error('Could not load dashboard information.');
+        }
+
+        const eventsData = await eventsResponse.json();
+        const registrationsData = await registrationsResponse.json();
+        const ticketsData = await ticketsResponse.json();
+
+        const events = eventsData.events || [];
+        const registrations = registrationsData.registrations || [];
+        const tickets = ticketsData.tickets || [];
+
+        const pendingPayments = registrations.filter(
+            reg => reg.registration_status === 'pending_payment'
+        ).length;
+
+        document.getElementById('participantUpcomingStat').innerHTML =
+            stat('Upcoming events', events.length, 'Available to explore');
+
+        document.getElementById('participantRegistrationsStat').innerHTML =
+            stat('My registrations', registrations.length, 'Events you have joined');
+
+        document.getElementById('participantTicketsStat').innerHTML =
+            stat('Confirmed tickets', tickets.length, 'Ready for event day');
+
+        document.getElementById('participantPaymentsStat').innerHTML =
+            stat('Pending payments', pendingPayments, 'Awaiting payment');
+
     } catch (error) {
         console.error('Participant dashboard error:', error);
         toast(error.message || 'Could not load participant dashboard.');
     }
 }
+
+// PARTICIPANT EVENT CALENDAR
+let participantCalendarMonth = new Date();
+let participantCalendarRegistrations = [];
+
+async function loadParticipantCalendar() {
+    const container = document.getElementById('participantCalendar');
+    if (!container) return;
+
+    container.innerHTML = '<p class="muted">Loading your calendar...</p>';
+
+    try {
+        const response = await fetch('/api/events/my-registrations', {
+            credentials: 'include'
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not load your calendar.');
+        }
+
+        // Exclude cancelled registrations
+        participantCalendarRegistrations = (data.registrations || [])
+            .filter(registration =>
+                registration.registration_status !== 'cancelled'
+            );
+
+        renderParticipantCalendar();
+
+    } catch (error) {
+        console.error('Participant calendar error:', error);
+        container.innerHTML =
+            '<p class="muted">Could not load your calendar. Please try again.</p>';
+    }
+}
+
+
+function renderParticipantCalendar() {
+    const container = document.getElementById('participantCalendar');
+    if (!container) return;
+
+    const year = participantCalendarMonth.getFullYear();
+    const month = participantCalendarMonth.getMonth();
+
+    const monthName = participantCalendarMonth.toLocaleDateString(
+        'en-US',
+        { month: 'long', year: 'numeric' }
+    );
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    // Find overlapping events on the same date
+    const clashIds = new Set();
+
+    for (let i = 0; i < participantCalendarRegistrations.length; i++) {
+        const a = participantCalendarRegistrations[i];
+
+        if (!a.start_time || !a.end_time) continue;
+
+        for (let j = i + 1; j < participantCalendarRegistrations.length; j++) {
+            const b = participantCalendarRegistrations[j];
+
+            if (
+                String(a.event_date).slice(0, 10) !== String(b.event_date).slice(0, 10) ||
+                !b.start_time ||
+                !b.end_time
+            ) continue;
+
+            const aStart = timeToMinutes(a.start_time);
+            const aEnd = timeToMinutes(a.end_time);
+            const bStart = timeToMinutes(b.start_time);
+            const bEnd = timeToMinutes(b.end_time);
+
+            if (aStart < bEnd && bStart < aEnd) {
+                clashIds.add(a.registration_id);
+                clashIds.add(b.registration_id);
+            }
+        }
+    }
+
+    let html = `
+        <div class="participant-calendar-header">
+            <button class="btn" onclick="changeParticipantCalendarMonth(-1)">
+                &larr;
+            </button>
+
+            <h3>${monthName}</h3>
+
+            <button class="btn" onclick="changeParticipantCalendarMonth(1)">
+                &rarr;
+            </button>
+        </div>
+
+        <div class="participant-calendar-grid">
+    `;
+
+    const weekdays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
+    weekdays.forEach(day => {
+        html += `<div class="participant-calendar-weekday">${day}</div>`;
+    });
+
+    // Empty spaces before the first day
+    for (let i = 0; i < firstDay; i++) {
+        html += '<div class="participant-calendar-day empty"></div>';
+    }
+
+    const today = new Date();
+    const todayString =
+        `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateString =
+            `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+
+        const dayEvents = participantCalendarRegistrations.filter(event => {
+            const eventDate = String(event.event_date).slice(0, 10);
+            return eventDate === dateString;
+        });
+
+        const todayClass = dateString === todayString ? 'today' : '';
+
+        html += `
+            <div class="participant-calendar-day ${todayClass}">
+                <strong>${day}</strong>
+        `;
+
+        dayEvents.forEach(event => {
+            const hasClash = clashIds.has(event.registration_id);
+            const clashClass = hasClash ? 'clash' : '';
+
+            html += `
+                <button
+                    class="participant-calendar-event ${clashClass}"
+                    onclick="showParticipantCalendarEvent(${Number(event.registration_id)})"
+                    title="${hasClash ? 'Time conflict - ' : ''}${escapeHTML(event.title)}"
+                >
+                    ${hasClash ? '⚠ ' : ''}
+                    ${escapeHTML(event.title)}
+                </button>
+            `;
+        });
+
+        html += '</div>';
+    }
+
+    html += '</div>';
+
+    if (participantCalendarRegistrations.length === 0) {
+        html += `
+            <p class="muted" style="margin-top:15px">
+                You haven't registered for any events yet.
+            </p>
+        `;
+    }
+
+    html += `
+        <p class="muted" style="margin-top:12px;font-size:12px">
+            <span style="color:#126b60">●</span> Registered event
+            &nbsp;&nbsp;
+            <span style="color:#b42318">●</span> Time conflict
+        </p>
+    `;
+
+    container.innerHTML = html;
+}
+
+
+// Convert HH:MM or HH:MM:SS into minutes
+function timeToMinutes(time) {
+    const parts = String(time).split(':');
+    return Number(parts[0]) * 60 + Number(parts[1]);
+}
+
+
+// Previous and next month navigation
+function changeParticipantCalendarMonth(amount) {
+    participantCalendarMonth.setMonth(
+        participantCalendarMonth.getMonth() + amount
+    );
+
+    renderParticipantCalendar();
+}
+
+
+// Show details when a calendar event is clicked
+function showParticipantCalendarEvent(registrationId) {
+    const event = participantCalendarRegistrations.find(
+        item => Number(item.registration_id) === Number(registrationId)
+    );
+
+    if (!event) return;
+
+    const eventDate = String(event.event_date).slice(0, 10);
+
+    const details = [
+        event.title,
+        '',
+        `Date: ${eventDate}`,
+        `Time: ${event.start_time || 'Not specified'} - ${event.end_time || 'Not specified'}`,
+        `Venue: ${event.venue || 'Not specified'}`,
+        `Registration: ${event.registration_status.replace('_', ' ')}`,
+        '',
+        event.description || ''
+    ].join('\n');
+
+    alert(details);
+}
+
+
 
 // VENDOR: LOAD OWN PAYMENTS
 async function loadVendorPayments() {
