@@ -464,6 +464,67 @@ td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
         font-size: 10px;
     }
 }
+/* ORGANIZER SCHEDULE CALENDAR */
+.calendar-day-number {
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.calendar-day-events {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.participant-calendar-event {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 3px;
+    padding: 7px;
+    border: 0;
+    border-radius: 7px;
+    background: var(--mint, #dff3ed);
+    color: var(--navy, #122331);
+    font-size: 11px;
+    text-align: left;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+}
+
+.participant-calendar-event:hover {
+    filter: brightness(0.96);
+}
+
+.participant-calendar-event span {
+    font-size: 10px;
+    opacity: 0.8;
+}
+
+#organizerCalendar .participant-calendar-day {
+    min-width: 0;
+}
+
+#organizerCalendar .participant-calendar-grid {
+    align-items: stretch;
+}
+
+@media (max-width: 650px) {
+    #organizerCalendar .participant-calendar-day {
+        min-height: 85px;
+        padding: 5px;
+    }
+
+    .participant-calendar-event {
+        padding: 5px;
+        font-size: 9px;
+    }
+
+    .participant-calendar-event span {
+        font-size: 8px;
+    }
+}
 </style>
 </head>
 
@@ -557,6 +618,7 @@ td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
             <!-- Organizer -->
             <button data-page="overview" class="active"><span class="ico">▦</span>Overview</button>
             <button data-page="events"><span class="ico">▣</span>Events</button>
+            <button data-page="schedule"><span class="ico">▦</span>Schedule</button>
             <button data-page="venues"><span class="ico">⌖</span>Venues</button>
             <button data-page="vendors" id="organizerVendorsNav"><span class="ico">♧</span>Vendors</button>
             <button data-page="payments"><span class="ico">৳</span>Payments & Budget</button>
@@ -624,7 +686,9 @@ td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
 
 <script>
 /* AUTHENTICATION */
-
+let organizerCalendarDate = new Date();
+let organizerCalendarEvents = [];
+let organizerCalendarVenues = [];
 let currentUser = null;
 
 function showLogin() {
@@ -755,6 +819,7 @@ function configureNavigation() {
     const access = {
         overview: ['organizer', 'admin'],
         events: ['organizer', 'admin'],
+        schedule: ['organizer', 'admin'],
         venues: ['organizer', 'admin'],
         vendors: ['organizer', 'admin'],
         payments: ['organizer', 'admin'],
@@ -911,6 +976,7 @@ function go(page) {
         admin:['admin'],
         overview:['organizer','admin'],
         events:['organizer','admin'],
+        schedule:['organizer','admin'],
         venues:['organizer','admin'],
         vendors:['organizer','admin'],
         payments:['organizer','admin'],
@@ -1077,15 +1143,34 @@ function render() {
     }
 
     if (page === 'schedule') {
-        html = head('EVENT PLANNING','Schedule builder','Plan your event agenda.');
-        html += `<div class="card">
-            <h3>15 October · Event day agenda</h3>
-            <p>09:00 — Check-in</p>
-            <p>10:00 — Opening keynote</p>
-            <p>11:00 — Workshop sessions</p>
-            <p>13:00 — Networking lunch</p>
-            <p>15:00 — Closing session</p>
-        </div>`;
+        html = head(
+            'EVENT PLANNING',
+            'Event Schedule',
+            'View and manage your events by date.'
+        );
+
+        html += `
+            <div class="card">
+                <div class="cardhead">
+                    <div>
+                        <h3 id="scheduleMonthTitle">Loading calendar...</h3>
+                        <p class="muted">Your events and venue bookings</p>
+                    </div>
+
+                    <div class="actions">
+                        <button class="btn" onclick="changeScheduleMonth(-1)">←</button>
+                        <button class="btn" onclick="goToScheduleToday()">Today</button>
+                        <button class="btn" onclick="changeScheduleMonth(1)">→</button>
+                    </div>
+                </div>
+
+                <div id="organizerCalendar">
+                    <p class="muted">Loading your events...</p>
+                </div>
+            </div>
+
+            <div id="scheduleEventDetails" style="margin-top:18px"></div>
+        `;
     }
 
     if (page === 'venues') {
@@ -1190,6 +1275,7 @@ if (page === 'payments') {
             <div id="financeBudget">${stat('Total budget','—','Planned event budgets')}</div>
             <div id="financeSpent">${stat('Total expenses','—','Venue, vendors and other costs')}</div>
             <div id="financeRemaining">${stat('Remaining budget','—','Budget minus expenses')}</div>
+            <div id="financeRevenue">${stat('Ticket revenue','—','Revenue from successful ticket payments')}</div>
         </div>
 
         <div class="card">
@@ -1329,6 +1415,7 @@ if (page === 'payments') {
     if (page === 'overview') loadOrganizerDashboard();
     if (page === 'events') loadMyEvents();
     if (page === 'venues') loadVenues();
+    if (page === 'schedule') loadOrganizerCalendar();
     if (page === 'vendors') {
         loadVendors();
         loadOrganizerAssignments();
@@ -1556,7 +1643,184 @@ async function loadOrganizerDashboard() {
         }
     }
 }
+async function loadOrganizerCalendar() {
+    const calendar = document.getElementById('organizerCalendar');
 
+    if (!calendar) return;
+
+    calendar.innerHTML = '<p class="muted">Loading your events...</p>';
+
+    try {
+        const [eventsResponse, venuesResponse] = await Promise.all([
+            fetch('/api/events/mine', { credentials: 'include' }),
+            fetch('/api/venues', { credentials: 'include' })
+        ]);
+
+        const eventsData = await eventsResponse.json();
+        const venuesData = await venuesResponse.json();
+
+        if (!eventsResponse.ok) {
+            throw new Error(eventsData.message || 'Could not load events.');
+        }
+
+        if (!venuesResponse.ok) {
+            throw new Error(venuesData.message || 'Could not load venues.');
+        }
+
+        organizerCalendarEvents = eventsData.events || [];
+        organizerCalendarVenues = venuesData.venues || [];
+
+        renderOrganizerCalendar();
+
+    } catch (error) {
+        console.error('Calendar loading error:', error);
+        calendar.innerHTML = `
+            <p class="muted">
+                Could not load your calendar: ${escapeHTML(error.message)}
+            </p>
+        `;
+    }
+}
+function renderOrganizerCalendar() {
+    const calendar = document.getElementById('organizerCalendar');
+    const monthTitle = document.getElementById('scheduleMonthTitle');
+
+    if (!calendar || !monthTitle) return;
+
+    const year = organizerCalendarDate.getFullYear();
+    const month = organizerCalendarDate.getMonth();
+
+    monthTitle.textContent = organizerCalendarDate.toLocaleDateString(
+        'en-US',
+        { month: 'long', year: 'numeric' }
+    );
+
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+
+    const venueMap = new Map(
+        organizerCalendarVenues.map(venue => [
+            String(venue.venue_id),
+            venue.venue_name
+        ])
+    );
+
+    const today = new Date();
+    const todayString = [
+        today.getFullYear(),
+        String(today.getMonth() + 1).padStart(2, '0'),
+        String(today.getDate()).padStart(2, '0')
+    ].join('-');
+
+    let html = `
+        <div class="participant-calendar-grid">
+            ${['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+                .map(day => `<div class="participant-calendar-weekday">${day}</div>`)
+                .join('')}
+    `;
+
+    for (let i = 0; i < firstDay; i++) {
+        html += '<div class="participant-calendar-day empty"></div>';
+    }
+
+    for (let day = 1; day <= daysInMonth; day++) {
+        const dateString = [
+            year,
+            String(month + 1).padStart(2, '0'),
+            String(day).padStart(2, '0')
+        ].join('-');
+
+        const dayEvents = organizerCalendarEvents.filter(event =>
+            String(event.event_date).slice(0, 10) === dateString
+        );
+
+        const isToday = dateString === todayString;
+
+        html += `
+            <div class="participant-calendar-day ${isToday ? 'today' : ''}">
+                <div class="calendar-day-number">${day}</div>
+                <div class="calendar-day-events">
+                    ${dayEvents.map(event => {
+                        const venueName =
+                            venueMap.get(String(event.venue)) || 'Venue not specified';
+
+                        const startTime = event.start_time
+                            ? String(event.start_time).slice(0, 5)
+                            : '';
+
+                        const endTime = event.end_time
+                            ? String(event.end_time).slice(0, 5)
+                            : '';
+
+                        return `
+                            <button
+                                class="participant-calendar-event"
+                                onclick="showOrganizerScheduleEvent(${Number(event.event_id)})"
+                                title="${escapeHTML(event.title)}"
+                            >
+                                <strong>${escapeHTML(event.title)}</strong>
+                                <span>${escapeHTML(startTime)}${endTime ? ' - ' + escapeHTML(endTime) : ''}</span>
+                                <span>${escapeHTML(venueName)}</span>
+                            </button>
+                        `;
+                    }).join('')}
+                </div>
+            </div>
+        `;
+    }
+
+    html += '</div>';
+
+    calendar.innerHTML = html;
+}
+function changeScheduleMonth(offset) {
+    organizerCalendarDate.setMonth(
+        organizerCalendarDate.getMonth() + offset
+    );
+
+    renderOrganizerCalendar();
+}
+
+function goToScheduleToday() {
+    organizerCalendarDate = new Date();
+    renderOrganizerCalendar();
+}
+function showOrganizerScheduleEvent(eventId) {
+    const event = organizerCalendarEvents.find(
+        item => Number(item.event_id) === Number(eventId)
+    );
+
+    if (!event) return;
+
+    const venue = organizerCalendarVenues.find(
+        item => String(item.venue_id) === String(event.venue)
+    );
+
+    const details = document.getElementById('scheduleEventDetails');
+
+    if (!details) return;
+
+    details.innerHTML = `
+        <div class="card">
+            <div class="cardhead">
+                <div>
+                    <h3>${escapeHTML(event.title)}</h3>
+                    <p class="muted">Event details</p>
+                </div>
+                <span class="status">${escapeHTML(event.status || 'Unknown')}</span>
+            </div>
+
+            <p><strong>Date:</strong> ${escapeHTML(String(event.event_date).slice(0, 10))}</p>
+            <p><strong>Time:</strong> ${escapeHTML(String(event.start_time || '').slice(0, 5))}
+                - ${escapeHTML(String(event.end_time || '').slice(0, 5))}</p>
+            <p><strong>Venue:</strong> ${escapeHTML(venue?.venue_name || 'Not specified')}</p>
+            <p><strong>Category:</strong> ${escapeHTML(event.category || 'Not specified')}</p>
+            <p><strong>Description:</strong> ${escapeHTML(event.description || 'No description available.')}</p>
+        </div>
+    `;
+
+    details.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
 async function loadMyEvents() {
     const container = document.getElementById('myEventsContainer');
     if (!container) return;
@@ -2281,6 +2545,10 @@ async function loadOrganizerFinancialSummary() {
 
         const totalBudget = Number(data.total_budget || 0);
 
+        const totalTicketRevenue = events.reduce(
+            (sum, event) => sum + Number(event.ticket_revenue || 0), 0
+        );
+
         const totalExpenses = events.reduce(
             (sum, event) =>
                 sum +
@@ -2294,6 +2562,9 @@ async function loadOrganizerFinancialSummary() {
 
         document.getElementById('financeBudget').innerHTML =
             stat('Total budget', money(totalBudget), 'Planned event budgets');
+
+        document.getElementById('financeRevenue').innerHTML =
+            stat('Ticket revenue', money(totalTicketRevenue), 'Revenue from successful ticket payments');
 
         document.getElementById('financeSpent').innerHTML =
             stat('Total expenses', money(totalExpenses), 'Venue, vendors and other costs');
@@ -2328,6 +2599,7 @@ async function loadOrganizerFinancialSummary() {
                             : 'Date not set'}</span>
                     </td>
                     <td>${money(eventBudget)}</td>
+                    <td>${money(event.ticket_revenue)}</td>
                     <td>${money(venueCost)}</td>
                     <td>${money(vendorCost)}</td>
                     <td>${money(otherCost)}</td>
@@ -2344,6 +2616,7 @@ async function loadOrganizerFinancialSummary() {
                         <tr>
                             <th>Event</th>
                             <th>Budget</th>
+                            <th>Ticket revenue</th>
                             <th>Venue</th>
                             <th>Vendors</th>
                             <th>Other expenses</th>
@@ -2378,7 +2651,9 @@ function filterEventFinances(eventId) {
 
     const money = amount =>
         '৳' + Number(amount || 0).toLocaleString('en-BD');
-
+    const totalTicketRevenue = selectedEvents.reduce(
+        (sum, event) => sum + Number(event.ticket_revenue || 0), 0
+    );
     const totalBudget = selectedEvents.reduce(
         (sum, event) => sum + Number(event.budget || 0), 0
     );
@@ -2394,6 +2669,9 @@ function filterEventFinances(eventId) {
 
     document.getElementById('financeBudget').innerHTML =
         stat('Total budget', money(totalBudget), 'Planned event budgets');
+    
+    document.getElementById('financeRevenue').innerHTML =
+        stat('Ticket revenue', money(totalTicketRevenue), 'Revenue from successful ticket payments');
 
     document.getElementById('financeSpent').innerHTML =
         stat('Total expenses', money(totalExpenses), 'Venue, vendors and other costs');
@@ -2415,12 +2693,14 @@ function filterEventFinances(eventId) {
         const vendorCost = Number(event.vendor_costs || 0);
         const otherCost = Number(event.other_expenses || 0);
         const eventBudget = Number(event.budget || 0);
+        const ticketRevenue = Number(event.ticket_revenue || 0);
         const eventExpenses = venueCost + vendorCost + otherCost;
 
         return `
             <tr>
                 <td><strong>${escapeHTML(event.event_title || 'Untitled event')}</strong></td>
                 <td>${money(eventBudget)}</td>
+                <td>${money(ticketRevenue)}</td>
                 <td>${money(venueCost)}</td>
                 <td>${money(vendorCost)}</td>
                 <td>${money(otherCost)}</td>
@@ -2437,6 +2717,7 @@ function filterEventFinances(eventId) {
                     <tr>
                         <th>Event</th>
                         <th>Budget</th>
+                        <th>Ticket revenue</th>
                         <th>Venue</th>
                         <th>Vendors</th>
                         <th>Other expenses</th>
@@ -2562,6 +2843,7 @@ async function loadVendorDashboard() {
 
 // PARTICIPANT: VIEW EVENT DETAILS
 
+
 async function viewPublishedEvent(eventId) {
     try {
         const response = await fetch(`/api/events/published/${eventId}`, {
@@ -2577,24 +2859,42 @@ async function viewPublishedEvent(eventId) {
         const event = data.event;
         const fee = Number(event.registration_fee);
 
-        const details =
+        const quantityInput = prompt(
             `${event.title}\n\n` +
-            `${event.description || 'No description available.'}\n\n` +
-            `Category: ${event.category || 'General'}\n` +
-            `Venue: ${event.venue || 'To be announced'}\n` +
-            `Date: ${String(event.event_date).split('T')[0]}\n` +
-            `Registration fee: ${fee === 0 ? 'Free' : '৳' + fee.toLocaleString('en-BD')}`;
+            `Registration fee: ${fee === 0 ? 'Free' : '৳' + fee.toLocaleString('en-BD') + ' per ticket'}\n\n` +
+            `How many tickets would you like to register for?`,
+            '1'
+        );
 
-        if (!confirm(details + '\n\nWould you like to register for this event?')) {
+        if (quantityInput === null) return;
+
+        const ticketQuantity = Number(quantityInput);
+
+        if (!Number.isSafeInteger(ticketQuantity) || ticketQuantity <= 0) {
+            alert('Please enter a valid whole number of tickets.');
             return;
         }
+
+        const totalAmount = fee * ticketQuantity;
+
+        const confirmation =
+            `Event: ${event.title}\n` +
+            `Tickets: ${ticketQuantity}\n` +
+            `Price per ticket: ${fee === 0 ? 'Free' : '৳' + fee.toLocaleString('en-BD')}\n` +
+            `Total: ${totalAmount === 0 ? 'Free' : '৳' + totalAmount.toLocaleString('en-BD')}\n\n` +
+            `Would you like to continue?`;
+
+        if (!confirm(confirmation)) return;
 
         const registerResponse = await fetch(`/api/events/${eventId}/register`, {
             method: 'POST',
             credentials: 'include',
             headers: {
                 'Content-Type': 'application/json'
-            }
+            },
+            body: JSON.stringify({
+                ticket_quantity: ticketQuantity
+            })
         });
 
         const registerData = await registerResponse.json();
@@ -2612,6 +2912,7 @@ async function viewPublishedEvent(eventId) {
         alert(error.message || 'Could not complete registration.');
     }
 }
+
 
 // PARTICIPANT: LOAD CONFIRMED TICKETS
 async function loadParticipantTickets() {
@@ -2659,7 +2960,9 @@ async function loadParticipantTickets() {
                 <p><strong>Time:</strong> ${escapeHTML(ticket.start_time || 'To be announced')}</p>
                 <p><strong>Venue:</strong> ${escapeHTML(ticket.venue || 'To be announced')}</p>
                 <p><strong>Registration ID:</strong> ${Number(ticket.registration_id)}</p>
-                <p><strong>Fee:</strong> ${Number(ticket.registration_fee) === 0 ? 'Free' : '৳' + Number(ticket.registration_fee).toLocaleString('en-BD')}</p>
+                <p><strong>Tickets:</strong> ${Number(ticket.ticket_quantity || 1)}</p>
+                <p><strong>Price per ticket:</strong> ${Number(ticket.registration_fee) === 0 ? 'Free' : '৳' + Number(ticket.registration_fee).toLocaleString('en-BD')}</p>
+                <p><strong>Total:</strong> ${Number(ticket.registration_fee) === 0 ? 'Free' : '৳' + (Number(ticket.ticket_quantity || 1) * Number(ticket.registration_fee)).toLocaleString('en-BD')}</p>
 
                 <button class="btn primary" onclick="printParticipantTicket(${Number(ticket.registration_id)})">
                     Print Ticket
@@ -2784,8 +3087,9 @@ async function loadMyRegistrations() {
                             <p class="muted">${escapeHTML(reg.category || 'General')}</p>
                             <p><strong>Date:</strong> ${escapeHTML(String(reg.event_date).split('T')[0])}</p>
                             <p><strong>Venue:</strong> ${escapeHTML(reg.venue || 'To be announced')}</p>
-                            <p><strong>Fee:</strong> ${Number(reg.registration_fee) === 0 ? 'Free' : '৳' + Number(reg.registration_fee).toLocaleString('en-BD')}</p>
-                            <p><strong>Status:</strong> ${escapeHTML(reg.registration_status.replace('_', ' '))}</p>
+                            <p><strong>Tickets:</strong> ${Number(reg.ticket_quantity || 1)}</p>
+                            <p><strong>Price per ticket:</strong> ${Number(reg.registration_fee) === 0 ? 'Free' : '৳' + Number(reg.registration_fee).toLocaleString('en-BD')}</p>
+                            <p><strong>Total:</strong> ${Number(reg.registration_fee) === 0 ? 'Free' : '৳' + (Number(reg.ticket_quantity || 1) * Number(reg.registration_fee)).toLocaleString('en-BD')}</p>
                             ${paymentAction ? `<div style="margin-top:14px;">${paymentAction}</div>` : ''}
                         </div>
                     `;
@@ -2842,7 +3146,7 @@ async function openParticipantPayment(paymentId) {
 
                 <div style="margin:20px 0;padding:18px;background:var(--surface2,#f3f5f6);border-radius:12px;">
                     <p class="muted">Amount to pay</p>
-                    <h1>৳${Number(registration.registration_fee).toLocaleString('en-BD')}</h1>
+                    <h1>৳${(Number(registration.registration_fee) * Number(registration.ticket_quantity || 1)).toLocaleString('en-BD')}</h1>
                 </div>
 
                 <h3>Select Payment Method</h3>

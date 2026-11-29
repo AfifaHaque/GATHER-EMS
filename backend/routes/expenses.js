@@ -38,12 +38,15 @@ router.get('/summary', async (req, res) => {
                 ), 0) AS vendor_costs,
 
                 COALESCE((
-                    SELECT SUM(p.amount)
-                    FROM payments p
-                    JOIN event_registrations er
-                        ON p.registration_id = er.registration_id
+                    SELECT SUM(er.ticket_quantity * e.registration_fee)
+                    FROM event_registrations er
                     WHERE er.event_id = e.event_id
-                      AND p.payment_status = 'successful'
+                    AND EXISTS (
+                        SELECT 1
+                        FROM payments p
+                        WHERE p.registration_id = er.registration_id
+                            AND p.payment_status = 'successful'
+                    )
                 ), 0) AS ticket_revenue,
 
                 COALESCE((

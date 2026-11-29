@@ -32,6 +32,33 @@ router.post(
                     message: 'Event title and date are required.'
                 });
             }
+            // Check whether the selected venue is already booked
+            if (venue && start_time && end_time) {
+                if (end_time <= start_time) {
+                    return res.status(400).json({
+                        success: false,
+                        message: 'End time must be later than start time.'
+                    });
+                }
+
+                const [conflicts] = await db.execute(
+                    `SELECT event_id, title, start_time, end_time
+                    FROM events
+                    WHERE venue = ?
+                    AND event_date = ?
+                    AND status != 'cancelled'
+                    AND start_time < ?
+                    AND end_time > ?`,
+                    [venue, event_date, end_time, start_time]
+                );
+
+                if (conflicts.length > 0) {
+                    return res.status(409).json({
+                        success: false,
+                        message: `This venue is already booked by "${conflicts[0].title}" during that time. Please choose another time or venue.`
+                    });
+                }
+            }
 
             const fee = Number(registration_fee ?? 0);
             const eventBudget = Number(budget ?? 0);
@@ -96,6 +123,143 @@ router.post(
             res.status(500).json({
                 success: false,
                 message: 'Could not create event.'
+            });
+        }
+    }
+);
+
+// GET: Organizer dashboard overview
+router.get(
+    '/dashboard',
+    requireLogin,
+    requireRole('organizer'),
+    async (req, res) => {
+        try {
+            const organizerId = req.session.user.user_id;
+
+            // Dashboard statistics
+            const [statsRows] = await db.execute(
+                `SELECT
+                    (
+                        SELECT COUNT(*)
+                        FROM events
+                        WHERE organizer_id = ?
+                          AND event_date >= CURDATE()
+                          AND status IN ('draft', 'published')
+                    ) AS upcoming_events,
+
+                    (
+                        SELECT COUNT(*)
+                        FROM event_registrations er
+                        JOIN events e ON er.event_id = e.event_id
+                        WHERE e.organizer_id = ?
+                          AND er.registered_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)
+                    ) AS recent_registrations,
+
+                    (
+                        SELECT COALESCE(SUM(vp.amount), 0)
+                        FROM vendor_payments vp
+                        JOIN event_vendors ev
+                            ON vp.assignment_id = ev.assignment_id
+                        JOIN events e
+                            ON ev.event_id = e.event_id
+                        WHERE e.organizer_id = ?
+                          AND vp.status = 'pending'
+                    ) AS pending_payments,
+
+                    (
+                        SELECT COALESCE(SUM(e.budget), 0)
+                        FROM events e
+                        WHERE e.organizer_id = ?
+                    ) - (
+                        SELECT COALESCE(SUM(ee.amount), 0)
+                        FROM event_expenses ee
+                        JOIN events e ON ee.event_id = e.event_id
+                        WHERE e.organizer_id = ?
+                          AND ee.payment_status = 'paid'
+                    ) - (
+                        SELECT COALESCE(SUM(vp.amount), 0)
+                        FROM vendor_payments vp
+                        JOIN event_vendors ev
+                            ON vp.assignment_id = ev.assignment_id
+                        JOIN events e ON ev.event_id = e.event_id
+                        WHERE e.organizer_id = ?
+                          AND vp.status = 'paid'
+                    ) AS budget_remaining`,
+                [
+                    organizerId,
+                    organizerId,
+                    organizerId,
+                    organizerId,
+                    organizerId,
+                    organizerId
+                ]
+            );
+
+            // Upcoming event schedule
+            const [schedule] = await db.execute(
+                `SELECT
+                    e.event_id,
+                    e.title,
+                    e.event_date,
+                    e.start_time,
+                    v.venue_name
+                 FROM events e
+                 LEFT JOIN venues v
+                    ON v.venue_id = CAST(e.venue AS UNSIGNED)
+                 WHERE e.organizer_id = ?
+                   AND e.event_date >= CURDATE()
+                   AND e.status IN ('draft', 'published')
+                 ORDER BY e.event_date ASC, e.start_time ASC
+                 LIMIT 5`,
+                [organizerId]
+            );
+
+            // Latest registrations
+            const [recentRegistrations] = await db.execute(
+                `SELECT
+                    u.full_name AS participant_name,
+                    e.title AS event_title,
+                    er.registered_at,
+                    er.registration_status
+                 FROM event_registrations er
+                 JOIN events e ON er.event_id = e.event_id
+                 JOIN users u ON er.participant_id = u.user_id
+                 WHERE e.organizer_id = ?
+                 ORDER BY er.registered_at DESC
+                 LIMIT 5`,
+                [organizerId]
+            );
+
+            // Event status overview
+            const [eventStatuses] = await db.execute(
+                `SELECT
+                    e.event_id,
+                    e.title,
+                    e.event_date,
+                    v.venue_name,
+                    e.status
+                 FROM events e
+                 LEFT JOIN venues v
+                    ON v.venue_id = CAST(e.venue AS UNSIGNED)
+                 WHERE e.organizer_id = ?
+                 ORDER BY e.created_at DESC`,
+                [organizerId]
+            );
+
+            res.json({
+                success: true,
+                stats: statsRows[0],
+                schedule,
+                recent_registrations: recentRegistrations,
+                event_statuses: eventStatuses
+            });
+
+        } catch (error) {
+            console.error('Organizer dashboard error:', error);
+            res.status(500).json({
+                success: false,
+                message: 'Could not load organizer dashboard.'
             });
         }
     }
@@ -505,6 +669,7 @@ router.get(
     }
 );
 
+
 // POST: Register the logged-in participant for an event
 router.post(
     '/:eventId/register',
@@ -516,11 +681,19 @@ router.post(
         try {
             const eventId = Number(req.params.eventId);
             const participantId = req.session.user.user_id;
+            const ticketQuantity = Number(req.body.ticket_quantity);
 
             if (!Number.isInteger(eventId) || eventId <= 0) {
                 return res.status(400).json({
                     success: false,
                     message: 'Invalid event ID.'
+                });
+            }
+
+            if (!Number.isSafeInteger(ticketQuantity) || ticketQuantity <= 0) {
+                return res.status(400).json({
+                    success: false,
+                    message: 'Ticket quantity must be a positive whole number.'
                 });
             }
 
@@ -548,6 +721,7 @@ router.post(
 
             const event = events[0];
             const fee = Number(event.registration_fee);
+            const totalAmount = fee * ticketQuantity;
 
             // Check for an existing registration
             const [existing] = await connection.execute(
@@ -566,21 +740,24 @@ router.post(
                 });
             }
 
-            // Check event capacity
+            // Check remaining capacity using ticket quantities
             if (event.capacity !== null) {
                 const [counts] = await connection.execute(
-                    `SELECT COUNT(*) AS registration_count
+                    `SELECT COALESCE(SUM(ticket_quantity), 0) AS tickets_reserved
                      FROM event_registrations
                      WHERE event_id = ?
                        AND registration_status IN ('confirmed', 'pending_payment')`,
                     [eventId]
                 );
 
-                if (Number(counts[0].registration_count) >= Number(event.capacity)) {
+                const ticketsReserved = Number(counts[0].tickets_reserved);
+                const remainingCapacity = Number(event.capacity) - ticketsReserved;
+
+                if (ticketQuantity > remainingCapacity) {
                     await connection.rollback();
                     return res.status(400).json({
                         success: false,
-                        message: 'Sorry, this event has reached its capacity.'
+                        message: `Only ${Math.max(0, remainingCapacity)} ticket(s) remaining for this event.`
                     });
                 }
             }
@@ -593,20 +770,20 @@ router.post(
 
             const [registrationResult] = await connection.execute(
                 `INSERT INTO event_registrations
-                    (event_id, participant_id, registration_status)
-                 VALUES (?, ?, ?)`,
-                [eventId, participantId, registrationStatus]
+                    (event_id, participant_id, ticket_quantity, registration_status)
+                 VALUES (?, ?, ?, ?)`,
+                [eventId, participantId, ticketQuantity, registrationStatus]
             );
 
             let paymentId = null;
 
-            // Create a pending payment for paid events
+            // Create a pending payment for the full ticket quantity
             if (fee > 0) {
                 const [paymentResult] = await connection.execute(
                     `INSERT INTO payments
                         (registration_id, amount, payment_method, payment_status)
                      VALUES (?, ?, 'simulated', 'pending')`,
-                    [registrationResult.insertId, fee]
+                    [registrationResult.insertId, totalAmount]
                 );
 
                 paymentId = paymentResult.insertId;
@@ -621,6 +798,8 @@ router.post(
                     : 'Registration created. Payment is pending.',
                 registration_id: registrationResult.insertId,
                 registration_status: registrationStatus,
+                ticket_quantity: ticketQuantity,
+                total_amount: totalAmount,
                 payment_id: paymentId
             });
 
@@ -651,6 +830,7 @@ router.post(
         }
     }
 );
+
 
 // PUT: Cancel a published event
 router.put(
@@ -712,6 +892,7 @@ router.get(
             const [registrations] = await db.execute(
                 `SELECT
                     er.registration_id,
+                    er.ticket_quantity,
                     er.registration_status,
                     er.registered_at,
                     p.payment_id,
@@ -763,6 +944,7 @@ router.get(
                 `SELECT
                     er.registration_id,
                     er.registration_status,
+                    er.ticket_quantity,
                     er.registered_at,
                     e.event_id,
                     e.title,
@@ -809,6 +991,7 @@ router.get(
             const [tickets] = await db.execute(
                 `SELECT
                     er.registration_id,
+                    er.ticket_quantity,
                     er.registered_at,
                     e.event_id,
                     e.title,
