@@ -10,11 +10,14 @@ const path = require('path');
 
 // Middleware
 const app = express();
+app.set('trust proxy', 1);
 
 app.use(cors({
     origin: [
         'http://localhost:5500',
-        'http://127.0.0.1:5500'
+        'http://127.0.0.1:5500',
+        'https://gatherems.com',
+        'https://www.gatherems.com'
     ],
     credentials: true
 }));
@@ -39,7 +42,7 @@ app.use(session({
     saveUninitialized: false,
     cookie: {
         httpOnly: true,
-        secure: false,
+        secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
         maxAge: 24 * 60 * 60 * 1000
     }
@@ -61,7 +64,7 @@ app.use('/api/vendors', vendorRoutes);
 app.use('/api/assignments', assignmentRoutes);
 app.use('/api/expenses', expenseRoutes);
 // Serve the frontend
-app.use(express.static(path.join(__dirname, '../frontend')));
+app.use(express.static('/home/supplyhousebd/gatherems.com'));
 // Check whether the API is running
 app.get('/api/health', (req, res) => {
     res.json({

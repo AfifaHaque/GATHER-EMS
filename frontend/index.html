@@ -641,6 +641,9 @@ td { padding:13px 9px;border-bottom:1px solid #f0f2f3;font-size:13px; }
             <div class="navlabel">PERSONAL</div>
             <button data-page="checkin"><span class="ico">⌗</span>Event check-in</button>
             <button data-page="admin" id="adminNav"><span class="ico">⚙</span>Admin panel</button>
+            <button data-page="userManagement" id="userManagementNav">
+                <span class="ico">♙</span>User Management
+            </button>
         </nav>
 
         <div class="sidebottom">
@@ -817,12 +820,12 @@ function configureNavigation() {
     const roles = currentUser?.roles || [];
 
     const access = {
-        overview: ['organizer', 'admin'],
-        events: ['organizer', 'admin'],
-        schedule: ['organizer', 'admin'],
-        venues: ['organizer', 'admin'],
-        vendors: ['organizer', 'admin'],
-        payments: ['organizer', 'admin'],
+        overview: ['organizer'],
+        events: ['organizer'],
+        schedule: ['organizer'],
+        venues: ['organizer'],
+        vendors: ['organizer'],
+        payments: ['organizer'],
 
         vendorDashboard: ['vendor'],
         vendorProfile: ['vendor'],
@@ -834,8 +837,9 @@ function configureNavigation() {
         browseEvents: ['participant'],
         myRegistrations: ['participant'],
         tickets: ['participant'],
-        checkin: ['staff', 'admin'],
-        admin: ['admin']
+        checkin: ['staff'],
+        admin: ['admin'],
+        userManagement: ['admin']
     };
 
     const nav = document.getElementById('nav');
@@ -847,6 +851,13 @@ function configureNavigation() {
 
         button.style.display = canAccess ? 'flex' : 'none';
     });
+
+    if (roles.includes('admin')) {
+        nav.querySelectorAll('.navlabel').forEach(label => {
+            label.style.display = 'none';
+        });
+        return;
+    }
 
     nav.querySelectorAll('.navlabel').forEach(label => {
         let sibling = label.nextElementSibling;
@@ -958,6 +969,7 @@ const pages = {
     tickets:'My tickets',
     checkin:'Event check-in',
     admin:'Admin panel',
+    userManagement: 'User Management',
     vendorDashboard:'Vendor Dashboard',
     vendorProfile:'My Profile',
     vendorServices:'My Services',
@@ -974,12 +986,13 @@ function go(page) {
     // Basic role-based page restrictions.
     const restrictions = {
         admin:['admin'],
-        overview:['organizer','admin'],
-        events:['organizer','admin'],
-        schedule:['organizer','admin'],
-        venues:['organizer','admin'],
-        vendors:['organizer','admin'],
-        payments:['organizer','admin'],
+        userManagement: ['admin'],
+        overview:['organizer'],
+        events:['organizer'],
+        schedule:['organizer'],
+        venues:['organizer'],
+        vendors:['organizer'],
+        payments:['organizer'],
         vendorDashboard:['vendor'],
         vendorProfile:['vendor'],
         vendorServices:['vendor'],
@@ -989,7 +1002,7 @@ function go(page) {
         browseEvents:['participant'],
         myRegistrations:['participant'],
         tickets:['participant'],
-        checkin:['staff','admin']
+        checkin:['staff']
     };
 
     if (restrictions[page] && !restrictions[page].some(r => roles.includes(r))) {
@@ -1394,19 +1407,63 @@ if (page === 'payments') {
     }
 
     if (page === 'admin') {
-        html = head('SYSTEM ADMINISTRATION','Admin panel','Review account requests and manage platform access.');
-        html += `<div class="card">
-            <div class="cardhead">
-                <h3>Pending account approvals</h3>
-                <button class="btn" onclick="loadRoleRequests()">Refresh</button>
+        html = head(
+            'SYSTEM ADMINISTRATION',
+            'Admin dashboard',
+            'Monitor platform activity and manage Gather.'
+        );
+
+        html += `
+            <div class="grid stats">
+                <div id="adminTotalUsers">${stat('Total users','—','Registered accounts')}</div>
+                <div id="adminOrganizers">${stat('Organizers','—','Approved organizers')}</div>
+                <div id="adminParticipants">${stat('Participants','—','Registered participants')}</div>
+                <div id="adminVendors">${stat('Vendors','—','Registered vendors')}</div>
             </div>
-            <div id="approvalTable"><p class="muted">Loading requests...</p></div>
-        </div>`;
+
+            <div class="grid two">
+                <div id="adminTotalEvents">
+                    ${stat('Total events','—','Across all organizers')}
+                </div>
+                <div id="adminPendingRequests">
+                    ${stat('Pending role requests','—','Awaiting review')}
+                </div>
+            </div>
+
+            <div class="card" style="margin-top:20px">
+                <div class="cardhead">
+                    <h3>Pending account approvals</h3>
+                    <button class="btn" onclick="loadRoleRequests()">Refresh</button>
+                </div>
+                <div id="approvalTable">
+                    <p class="muted">Loading requests...</p>
+                </div>
+            </div>
+        `;
     }
+    if (page === 'userManagement') {
+        html = head(
+            'SYSTEM ADMINISTRATION',
+            'User Management',
+            'View and manage registered Gather accounts.'
+        );
 
+        html += `
+            <div id="adminUsersContainer">
+                <div class="card">
+                    <p class="muted">Loading users...</p>
+                </div>
+            </div>
+        `;
+    }
     view.innerHTML = html;
-
-    if (page === 'admin') loadRoleRequests();
+    if (page === 'userManagement') {
+        loadAdminUsers();
+    }
+    if (page === 'admin') {
+        loadAdminDashboard();
+        loadRoleRequests();
+    }
     if (page === 'overview') loadOrganizerDashboard();
     if (page === 'events') loadMyEvents();
     if (page === 'venues') loadVenues();
@@ -3987,9 +4044,180 @@ function searchCheckin() {
     document.getElementById('checkResult').innerHTML =
         `<p>Search result: ${query}</p><span class="pill">Ready for check-in</span>`;
 }
+async function loadAdminUsers() {
+    const container = document.getElementById('adminUsersContainer');
+    if (!container) return;
 
+    const escapeHTML = value => String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#39;'
+    })[char]);
+
+    try {
+        const response = await fetch('/api/admin/users', {
+            credentials: 'same-origin'
+        });
+
+        const users = await response.json();
+
+        if (!response.ok) {
+            throw new Error(users.message || 'Could not load users.');
+        }
+
+        if (!Array.isArray(users) || users.length === 0) {
+            container.innerHTML = '<div class="card empty">No users found.</div>';
+            return;
+        }
+
+        container.innerHTML = `
+            <div class="card">
+                <div class="cardhead">
+                    <h3>Registered Users</h3>
+                    <span class="muted" id="adminUsersCount">${users.length} accounts</span>
+                </div>
+
+                <div style="display:flex; gap:12px; margin:16px 0; flex-wrap:wrap;">
+                    <input
+                        type="text"
+                        id="userSearch"
+                        placeholder="Search by name or email..."
+                        style="flex:2; min-width:200px;"
+                    >
+
+                    <select id="userRoleFilter" style="flex:1; min-width:150px;">
+                        <option value="">All roles</option>
+                    </select>
+
+                    <select id="userStatusFilter" style="flex:1; min-width:150px;">
+                        <option value="">All statuses</option>
+                    </select>
+                </div>
+
+                <div class="tablewrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Name</th>
+                                <th>Email</th>
+                                <th>Assigned roles</th>
+                                <th>Account status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminUsersTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        `;
+
+        const searchInput = document.getElementById('userSearch');
+        const roleFilter = document.getElementById('userRoleFilter');
+        const statusFilter = document.getElementById('userStatusFilter');
+        const tableBody = document.getElementById('adminUsersTableBody');
+        const countLabel = document.getElementById('adminUsersCount');
+
+        const roles = [...new Set(users.flatMap(user =>
+            (user.roles || '').split(',').map(role => role.trim()).filter(Boolean)
+        ))].sort();
+
+        const statuses = [...new Set(users.map(user => user.status).filter(Boolean))].sort();
+
+        roles.forEach(role => {
+            roleFilter.insertAdjacentHTML(
+                'beforeend',
+                `<option value="${escapeHTML(role)}">${escapeHTML(role)}</option>`
+            );
+        });
+
+        statuses.forEach(status => {
+            statusFilter.insertAdjacentHTML(
+                'beforeend',
+                `<option value="${escapeHTML(status)}">${escapeHTML(status)}</option>`
+            );
+        });
+
+        function filterUsers() {
+            const search = searchInput.value.toLowerCase().trim();
+            const selectedRole = roleFilter.value;
+            const selectedStatus = statusFilter.value;
+
+            const filteredUsers = users.filter(user => {
+                const name = String(user.full_name || '').toLowerCase();
+                const email = String(user.email || '').toLowerCase();
+                const userRoles = (user.roles || '').split(',').map(role => role.trim());
+
+                const matchesSearch = name.includes(search) || email.includes(search);
+                const matchesRole = !selectedRole || userRoles.includes(selectedRole);
+                const matchesStatus = !selectedStatus || user.status === selectedStatus;
+
+                return matchesSearch && matchesRole && matchesStatus;
+            });
+
+            tableBody.innerHTML = filteredUsers.map(user => `
+                <tr>
+                    <td>${escapeHTML(user.full_name)}</td>
+                    <td>${escapeHTML(user.email)}</td>
+                    <td>${escapeHTML(user.roles || 'No role assigned')}</td>
+                    <td>${escapeHTML(user.status)}</td>
+                </tr>
+            `).join('');
+
+            countLabel.textContent = `${filteredUsers.length} of ${users.length} accounts`;
+        }
+
+        searchInput.addEventListener('input', filterUsers);
+        roleFilter.addEventListener('change', filterUsers);
+        statusFilter.addEventListener('change', filterUsers);
+
+        filterUsers();
+
+    } catch (error) {
+        console.error('Admin users error:', error);
+        container.innerHTML = `
+            <div class="card">
+                <p class="muted">${escapeHTML(error.message || 'Could not load users.')}</p>
+            </div>
+        `;
+    }
+}
 /* ADMIN APPROVALS */
+async function loadAdminDashboard() {
+    try {
+        const response = await fetch('/api/admin/dashboard', {
+            credentials: 'same-origin'
+        });
 
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || 'Could not load dashboard statistics.');
+        }
+
+        document.getElementById('adminTotalUsers').innerHTML =
+            stat('Total users', data.totalUsers, 'Registered accounts');
+
+        document.getElementById('adminOrganizers').innerHTML =
+            stat('Organizers', data.organizers, 'Approved organizers');
+
+        document.getElementById('adminParticipants').innerHTML =
+            stat('Participants', data.participants, 'Registered participants');
+
+        document.getElementById('adminVendors').innerHTML =
+            stat('Vendors', data.vendors, 'Registered vendors');
+
+        document.getElementById('adminTotalEvents').innerHTML =
+            stat('Total events', data.totalEvents, 'Across all organizers');
+
+        document.getElementById('adminPendingRequests').innerHTML =
+            stat('Pending role requests', data.pendingRequests, 'Awaiting review');
+
+    } catch (error) {
+        console.error('Admin dashboard error:', error);
+        toast(error.message || 'Could not load dashboard statistics.');
+    }
+}
 async function loadRoleRequests() {
     const container = document.getElementById('approvalTable');
     if (!container) return;

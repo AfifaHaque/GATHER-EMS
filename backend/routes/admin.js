@@ -137,4 +137,87 @@ router.put('/role-requests/:id/reject', requireRole('admin'), async (req, res) =
     }
 });
 
+// GET /api/admin/dashboard
+// System-wide statistics for the admin dashboard
+router.get('/dashboard', requireRole('admin'), async (req, res) => {
+    try {
+        const [users] = await db.execute(
+            `SELECT COUNT(*) AS total FROM users`
+        );
+
+        const [organizers] = await db.execute(
+            `SELECT COUNT(DISTINCT ur.user_id) AS total
+             FROM user_roles ur
+             JOIN roles r ON ur.role_id = r.role_id
+             WHERE r.role_name = 'organizer'`
+        );
+
+        const [participants] = await db.execute(
+            `SELECT COUNT(DISTINCT ur.user_id) AS total
+             FROM user_roles ur
+             JOIN roles r ON ur.role_id = r.role_id
+             WHERE r.role_name = 'participant'`
+        );
+
+        const [vendors] = await db.execute(
+            `SELECT COUNT(DISTINCT ur.user_id) AS total
+             FROM user_roles ur
+             JOIN roles r ON ur.role_id = r.role_id
+             WHERE r.role_name = 'vendor'`
+        );
+
+        const [events] = await db.execute(
+            `SELECT COUNT(*) AS total FROM events`
+        );
+
+        const [pending] = await db.execute(
+            `SELECT COUNT(*) AS total
+             FROM role_requests
+             WHERE status = 'pending'`
+        );
+
+        res.json({
+            totalUsers: users[0].total,
+            organizers: organizers[0].total,
+            participants: participants[0].total,
+            vendors: vendors[0].total,
+            totalEvents: events[0].total,
+            pendingRequests: pending[0].total
+        });
+
+    } catch (error) {
+        console.error('Admin dashboard error:', error.message);
+        res.status(500).json({
+            message: 'Could not load dashboard statistics.'
+        });
+    }
+});
+
+// GET /api/admin/users
+// Retrieve all registered users and their assigned roles
+router.get('/users', requireRole('admin'), async (req, res) => {
+    try {
+        const [users] = await db.execute(
+            `SELECT
+                u.user_id,
+                u.full_name,
+                u.email,
+                u.status,
+                GROUP_CONCAT(DISTINCT r.role_name ORDER BY r.role_name SEPARATOR ', ') AS roles
+             FROM users u
+             LEFT JOIN user_roles ur ON u.user_id = ur.user_id
+             LEFT JOIN roles r ON ur.role_id = r.role_id
+             GROUP BY u.user_id, u.full_name, u.email, u.status
+             ORDER BY u.user_id DESC`
+        );
+
+        res.json(users);
+
+    } catch (error) {
+        console.error('Admin users error:', error.message);
+        res.status(500).json({
+            message: 'Could not retrieve users.'
+        });
+    }
+});
 module.exports = router;
